@@ -14,8 +14,11 @@ public class PendingBookingRedisService {
 	
 	private static final Duration TTL = Duration.ofMinutes(5);
 	
-	@Autowired
-	private RedisTemplate<String, Object> redis;
+	private final RedisTemplate<String, Object> redis;
+	
+	public PendingBookingRedisService(RedisTemplate<String, Object> redis) {
+		this.redis = redis;
+	}
 	
 	public String save(CreateBookingRequest request, String userId) {
 		String pendingId = UUID.randomUUID().toString();

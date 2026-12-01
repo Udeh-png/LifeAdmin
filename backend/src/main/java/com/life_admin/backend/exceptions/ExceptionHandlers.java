@@ -57,6 +57,21 @@ public class ExceptionHandlers {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 	
+	@ExceptionHandler(OtpRequestCooldownException.class)
+	public ResponseEntity<?> otpRequestCooldown(OtpRequestCooldownException e) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));
+	}
+	
+	@ExceptionHandler(RegistrationNotFoundException.class)
+	public ResponseEntity<?> registrationNotFound(RegistrationNotFoundException e) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+	}
+	
+	@ExceptionHandler(TooManyOtpRequestsException.class)
+	public ResponseEntity<?> tooManyOtpRequests(TooManyOtpRequestsException e) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));
+	}
+	
 	@ExceptionHandler(InvalidTimeRangeException.class)
 	public ResponseEntity<?> invalidTimeRangeExceptionHandler(InvalidTimeRangeException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));

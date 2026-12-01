@@ -8,6 +8,7 @@ import com.life_admin.backend.exceptions.TokenNotFoundException;
 import com.life_admin.backend.models.UserAccount;
 import com.life_admin.backend.repositories.UserRepository;
 import com.life_admin.backend.services.AuthService;
+import com.resend.core.exception.ResendException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.WebUtils;
 
+import java.net.URI;
 import java.util.Map;
 
 @RestController
@@ -31,9 +33,23 @@ public class AuthController {
 	AuthService authService;
 	
 	@PostMapping("/register")
-	ResponseEntity<?> register(@RequestBody RegistrationRequest regRequest) {
+	ResponseEntity<?> register(@RequestBody RegistrationRequest regRequest) throws ResendException {
 		authService.register(regRequest);
-		return ResponseEntity.ok("created");
+		return ResponseEntity.ok().build();
+	}
+	
+	@PostMapping("/otp/verify")
+	ResponseEntity<?> verifyOtp (@RequestBody Map<String, String> req) {
+		authService.verifyOtp(req.get("otp"), req.get("emailAddress"));
+		
+		return ResponseEntity.created(URI.create("")).build();
+	}
+	
+	@PostMapping("/otp/resend")
+	ResponseEntity<?> resendOtp (@RequestBody Map<String, String> req) throws ResendException {
+		authService.resend(req.get("emailAddress"));
+		
+		return ResponseEntity.created(URI.create("")).build();
 	}
 	
 	@PostMapping("/token/refresh")
