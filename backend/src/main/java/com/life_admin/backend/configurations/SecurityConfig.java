@@ -1,8 +1,9 @@
 package com.life_admin.backend.configurations;
 
+
+import com.life_admin.backend.filters.RateLimitFilter;
 import com.life_admin.backend.security.JwtFilter;
 import com.life_admin.backend.security.MyUserDetailsService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -24,10 +25,16 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableMethodSecurity
 public class SecurityConfig {
 	
-	@Autowired
-	private MyUserDetailsService userDetailsService;
-	@Autowired
-	private JwtFilter jwtFilter;
+	
+	private final MyUserDetailsService userDetailsService;
+	private final JwtFilter jwtFilter;
+	private final RateLimitFilter rateLimitFilter;
+	
+	public SecurityConfig(MyUserDetailsService userDetailsService, JwtFilter jwtFilter, RateLimitFilter rateLimitFilter) {
+		this.userDetailsService = userDetailsService;
+		this.jwtFilter = jwtFilter;
+		this.rateLimitFilter = rateLimitFilter;
+	}
 	
 	@Bean
 	SecurityFilterChain filterChain(HttpSecurity security) {
@@ -45,6 +52,7 @@ public class SecurityConfig {
 						e -> e.authenticationEntryPoint((q, r, x) -> r.sendError(401))
 								.accessDeniedHandler((q, r, x) -> r.sendError(403))
 				).addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(rateLimitFilter, JwtFilter.class)
 				.build();
 	}
 	

@@ -5,7 +5,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.UUID;
 
 @Service
 public class RegistrationRedisService {
@@ -16,10 +15,11 @@ public class RegistrationRedisService {
 		this.redis = redis;
 	}
 	
-	public void save (String emailAddress, RegistrationRequest request) {
-		redis.opsForValue().set(key(emailAddress), request, TTL);
+	public void saveIfAbsent (String emailAddress, RegistrationRequest request) {
+		redis.opsForValue().setIfAbsent(key(emailAddress), request, TTL);
 	}
 	
+	@SuppressWarnings("BooleanMethodIsAlwaysInverted")
 	public boolean hasKey (String emailAddress) {
 		return (redis.hasKey(key(emailAddress)));
 	}

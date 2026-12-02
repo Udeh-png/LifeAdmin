@@ -48,6 +48,10 @@ public class OtpService {
 	public void sendOtp(String emailAddress, String otpCode) throws ResendException {
 		String requestKey = "otp:requests:" + emailAddress;
 		String cooldownKey = "otp:cooldown:" + emailAddress;
+		String requestBlockKey = "otp:request:block" + emailAddress;
+		
+		if (redis.hasKey(requestBlockKey))
+			throw new TooManyOtpRequestsException(redis.getExpire(requestKey, TimeUnit.MINUTES));
 		
 		Boolean cooldownNotActive = redis.opsForValue().setIfAbsent(cooldownKey, 1, Duration.ofSeconds(30));
 		
@@ -71,7 +75,7 @@ public class OtpService {
 		}
 		
 		if (requestsCount == REQUEST_LIMIT)
-			redis.expire(requestKey, Duration.ofMinutes(REQUEST_BLOCK_TTL));
+			redis.opsForValue().set(requestBlockKey, Duration.ofMinutes(REQUEST_BLOCK_TTL));
 	}
 	
 	public String hashOtp(String otp) {
@@ -85,7 +89,21 @@ public class OtpService {
 		}
 	}
 	
-	public void verifyOtp(String rawOtp, String storedHash) {
+	public void verifyOtp(String rawOtp, String storedHash, String emailAddress) {
+		String attemptsCountKey = "otp:attempts:count:" + emailAddress;
+		String attemptsBlockKey = "otp:attempts:block" + emailAddress;
+		
+		if (redis.hasKey(attemptsBlockKey))
+			throw new RuntimeException();
+		
+		Long verifyCount = redis.opsForValue().increment(attemptsCountKey);
+		
+		if (redis.getExpire(attemptsCountKey) == -1)
+			redis.expire(attemptsCountKey, Duration.ofMinutes(30));
+		
+		if (verifyCount > 5)
+			throw new RuntimeException();
+		
 		String incomingHash = hashOtp(rawOtp);
 		
 		boolean matches = MessageDigest.isEqual(
@@ -95,6 +113,9 @@ public class OtpService {
 		
 		if (matches)
 			return;
+		
+		if (verifyCount == 5)
+			redis.opsForValue().set(attemptsBlockKey, Duration.ofMinutes(10));
 		
 		throw new OtpMissMatchException();
 	}

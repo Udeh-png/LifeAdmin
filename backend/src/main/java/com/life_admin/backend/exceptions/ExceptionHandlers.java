@@ -57,6 +57,11 @@ public class ExceptionHandlers {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 	
+	@ExceptionHandler(OtpMissMatchException.class)
+	public ResponseEntity<?> otpMissMatchException(OtpMissMatchException e) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
+	}
+	
 	@ExceptionHandler(OtpRequestCooldownException.class)
 	public ResponseEntity<?> otpRequestCooldown(OtpRequestCooldownException e) {
 		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));

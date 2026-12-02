@@ -61,8 +61,7 @@ public class AuthService {
 		regReq.setPassword(encoder.encode(regReq.getPassword()));
 		String emailAddress = regReq.getEmail();
 		
-		if (!registrationRedisService.hasKey(regReq.getEmail()))
-			registrationRedisService.save(emailAddress, regReq);
+		registrationRedisService.saveIfAbsent(emailAddress, regReq);
 		
 		String otp = otpService.generateOtp();
 		String otpHash = otpService.hashOtp(otp);
@@ -85,8 +84,10 @@ public class AuthService {
 	}
 	
 	public void verifyOtp (String rawOtp, String emailAddress) {
+		if (!registrationRedisService.hasKey(emailAddress)) throw new RegistrationNotFoundException(emailAddress);
+		
 		String storedOtpHash= otpRedisService.getStoredOtpHash(emailAddress);
-		otpService.verifyOtp(rawOtp, storedOtpHash);
+		otpService.verifyOtp(rawOtp, storedOtpHash, emailAddress);
 		
 		otpRedisService.deleteKey(emailAddress);
 		registrationRedisService.deleteKey(emailAddress);
