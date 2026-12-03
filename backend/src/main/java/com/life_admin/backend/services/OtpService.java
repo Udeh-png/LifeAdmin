@@ -3,6 +3,7 @@ package com.life_admin.backend.services;
 import com.life_admin.backend.exceptions.OtpMissMatchException;
 import com.life_admin.backend.exceptions.OtpRequestCooldownException;
 import com.life_admin.backend.exceptions.TooManyOtpRequestsException;
+import com.life_admin.backend.exceptions.TooManyVerificationAttemptsException;
 import com.resend.core.exception.ResendException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -75,7 +76,7 @@ public class OtpService {
 		}
 		
 		if (requestsCount == REQUEST_LIMIT)
-			redis.opsForValue().set(requestBlockKey, Duration.ofMinutes(REQUEST_BLOCK_TTL));
+			redis.opsForValue().set(requestBlockKey, 1, Duration.ofMinutes(REQUEST_BLOCK_TTL));
 	}
 	
 	public String hashOtp(String otp) {
@@ -94,7 +95,7 @@ public class OtpService {
 		String attemptsBlockKey = "otp:attempts:block" + emailAddress;
 		
 		if (redis.hasKey(attemptsBlockKey))
-			throw new RuntimeException();
+			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES));
 		
 		Long verifyCount = redis.opsForValue().increment(attemptsCountKey);
 		
@@ -102,7 +103,7 @@ public class OtpService {
 			redis.expire(attemptsCountKey, Duration.ofMinutes(30));
 		
 		if (verifyCount > 5)
-			throw new RuntimeException();
+			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES));
 		
 		String incomingHash = hashOtp(rawOtp);
 		
@@ -115,7 +116,7 @@ public class OtpService {
 			return;
 		
 		if (verifyCount == 5)
-			redis.opsForValue().set(attemptsBlockKey, Duration.ofMinutes(10));
+			redis.opsForValue().set(attemptsBlockKey, 1,Duration.ofMinutes(10));
 		
 		throw new OtpMissMatchException();
 	}

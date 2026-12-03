@@ -53,13 +53,18 @@ public class ExceptionHandlers {
 	}
 	
 	@ExceptionHandler(CannotBookException.class)
-	public ResponseEntity<?> cannotBookException(CannotBookException e) {
+	public ResponseEntity<?> cannotBook(CannotBookException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(OtpMissMatchException.class)
-	public ResponseEntity<?> otpMissMatchException(OtpMissMatchException e) {
+	public ResponseEntity<?> otpMissMatch(OtpMissMatchException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
+	}
+	
+	@ExceptionHandler(TooManyVerificationAttemptsException.class)
+	public ResponseEntity<?> tooManyVerificationAttempts(TooManyVerificationAttemptsException e) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(OtpRequestCooldownException.class)
@@ -88,22 +93,22 @@ public class ExceptionHandlers {
 	}
 	
 	@ExceptionHandler(NoOperatorException.class)
-	public ResponseEntity<?> noOperatorExceptionHandler (NoOperatorException e) {
+	public ResponseEntity<?> noOperatorExceptionHandler(NoOperatorException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(ServiceNotFoundException.class)
-	public ResponseEntity<?> serviceNotFoundException(ServiceNotFoundException e) {
+	public ResponseEntity<?> serviceNotFound(ServiceNotFoundException e) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(ScheduleConflict.class)
-	public ResponseEntity<?> slotNotAvailableExceptionHandler (ScheduleConflict e) {
+	public ResponseEntity<?> slotNotAvailableExceptionHandler(ScheduleConflict e) {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	public ResponseEntity<?> httpRequestMethodNotSupportedHandler (HttpRequestMethodNotSupportedException e) {
+	public ResponseEntity<?> httpRequestMethodNotSupportedHandler(HttpRequestMethodNotSupportedException e) {
 		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(Map.of("message", e.getMessage()));
 	}
 	
@@ -137,13 +142,13 @@ public class ExceptionHandlers {
 	}
 	
 	@ExceptionHandler(BusinessClosedException.class)
-	public ResponseEntity<?> BusinessAlreadyClosedException(BusinessClosedException e) {
+	public ResponseEntity<?> BusinessAlreadyClosed(BusinessClosedException e) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", e.getMessage()));
 	}
 	
 	@ExceptionHandler(AccessDeniedException.class)
 	public ResponseEntity<?> accessDeniedHandler(AccessDeniedException e) {
-	 	return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "You can't do that"));
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "You can't do that"));
 	}
 	
 	@ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class})
