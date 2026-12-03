@@ -1,7 +1,9 @@
-package com.life_admin.backend.security;
+package com.life_admin.backend.filters;
 
 import com.life_admin.backend.enums.TokenRole;
 import com.life_admin.backend.exceptions.InvalidTokenTypeException;
+import com.life_admin.backend.security.MyUserDetails;
+import com.life_admin.backend.security.MyUserDetailsService;
 import com.life_admin.backend.services.JwtService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -14,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;

@@ -2,7 +2,7 @@ package com.life_admin.backend.configurations;
 
 
 import com.life_admin.backend.filters.RateLimitFilter;
-import com.life_admin.backend.security.JwtFilter;
+import com.life_admin.backend.filters.JwtFilter;
 import com.life_admin.backend.security.MyUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -95,7 +95,7 @@ public class OtpService {
 		String attemptsBlockKey = "otp:attempts:block" + emailAddress;
 		
 		if (redis.hasKey(attemptsBlockKey))
-			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES));
+			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES), TimeUnit.MINUTES);
 		
 		Long verifyCount = redis.opsForValue().increment(attemptsCountKey);
 		
@@ -103,7 +103,7 @@ public class OtpService {
 			redis.expire(attemptsCountKey, Duration.ofMinutes(30));
 		
 		if (verifyCount > 5)
-			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES));
+			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES), TimeUnit.MINUTES);
 		
 		String incomingHash = hashOtp(rawOtp);
 		
