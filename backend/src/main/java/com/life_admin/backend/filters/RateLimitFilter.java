@@ -48,28 +48,50 @@ public class RateLimitFilter extends OncePerRequestFilter {
 				.build();
 	};
 	
-	private Bucket resolveLengthyBucket(String key) {
-		return proxyManager.builder().build(key, () -> configFunction.apply(20L, 10L));
-	}
-	
-	private Bucket resolveShortBucket(String key) {
-		return proxyManager.builder().build(key, () -> configFunction.apply(3L, 1L));
+	private Bucket resolveBucket(String key, Long capacity, Long durationMins) {
+		return proxyManager.builder().build(key, () -> configFunction.apply(capacity, durationMins));
 	}
 	
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 		try {
-			if (request.getRequestURI().contains("/auth/otp/verify")) {
-				String ip = Util.extractClientIp(request);
-				ConsumptionProbe shortProbe = resolveShortBucket("short:bucket:" + ip).tryConsumeAndReturnRemaining(1);
-				ConsumptionProbe lengthyProbe = resolveLengthyBucket("lengthy:bucket:" + ip).tryConsumeAndReturnRemaining(1);
-				
+			String requestUri = request.getRequestURI();
+			String ip = Util.extractClientIp(request);
+			
+			if (requestUri.contains("/auth/otp/verify")) {
+				ConsumptionProbe shortProbe = resolveBucket("short:bucket:verify:" + ip, 3L, 1L).tryConsumeAndReturnRemaining(1);
 				if (!shortProbe.isConsumed())
-					throw new TooManyVerificationAttemptsException((shortProbe.getNanosToWaitForReset() / 1_000_000_000), TimeUnit.SECONDS);
+					throw new TooManyVerificationAttemptsException(
+							shortProbe.getNanosToWaitForReset() / 1_000_000_000,
+							TimeUnit.SECONDS
+					);
+				
+				ConsumptionProbe lengthyProbe = resolveBucket("lengthy:bucket:verify:" + ip, 20L, 10L).tryConsumeAndReturnRemaining(1);
 				if (!lengthyProbe.isConsumed()) {
-					throw new TooManyVerificationAttemptsException((lengthyProbe.getNanosToWaitForReset() / 1_000_000_000), TimeUnit.MINUTES);
+					throw new TooManyVerificationAttemptsException(
+							lengthyProbe.getNanosToWaitForReset() / 1_000_000_000,
+							TimeUnit.MINUTES
+					);
 				}
 			}
+			
+			if (requestUri.contains("/auth/otp/resend") || requestUri.contains("/auth/register")) {
+				ConsumptionProbe shortProbe = resolveBucket("short:bucket:send:" + ip, 3L, 1L).tryConsumeAndReturnRemaining(1);
+				if (!shortProbe.isConsumed())
+					throw new TooManyVerificationAttemptsException(
+							shortProbe.getNanosToWaitForReset() / 1_000_000_000,
+							TimeUnit.SECONDS
+					);
+				
+				ConsumptionProbe lengthyProbe = resolveBucket("lengthy:bucket:send:" + ip, 20L, 10L).tryConsumeAndReturnRemaining(1);
+				if (!lengthyProbe.isConsumed()) {
+					throw new TooManyVerificationAttemptsException(
+							lengthyProbe.getNanosToWaitForReset() / 1_000_000_000,
+							TimeUnit.MINUTES
+					);
+				}
+			}
+			
 			filterChain.doFilter(request, response);
 		} catch (Exception ex) {
 			ModelAndView mav = handlerResolver.resolveException(request, response, null, ex);

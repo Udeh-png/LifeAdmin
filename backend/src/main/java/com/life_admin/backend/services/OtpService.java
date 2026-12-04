@@ -21,9 +21,14 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class OtpService {
 	private static final String HMAC_ALGO = "HmacSHA256";
+	
 	private static final long REQUEST_TTL = 30;
-	private static final long REQUEST_BLOCK_TTL = 10;
+	private static final long REQUEST_BLOCK_TTL = 5;
 	private static final long REQUEST_LIMIT = 3;
+	
+	private static final long ATTEMPTS_TTL = 30;
+	private static final long ATTEMPTS_BLOCK_TTL = 10;
+	private static final long ATTEMPTS_LIMIT = 5;
 	
 	
 	private final SecretKeySpec secretKeySpec;
@@ -100,9 +105,9 @@ public class OtpService {
 		Long verifyCount = redis.opsForValue().increment(attemptsCountKey);
 		
 		if (redis.getExpire(attemptsCountKey) == -1)
-			redis.expire(attemptsCountKey, Duration.ofMinutes(30));
+			redis.expire(attemptsCountKey, Duration.ofMinutes(ATTEMPTS_TTL));
 		
-		if (verifyCount > 5)
+		if (verifyCount > ATTEMPTS_LIMIT)
 			throw new TooManyVerificationAttemptsException(redis.getExpire(attemptsBlockKey, TimeUnit.MINUTES), TimeUnit.MINUTES);
 		
 		String incomingHash = hashOtp(rawOtp);
@@ -115,8 +120,8 @@ public class OtpService {
 		if (matches)
 			return;
 		
-		if (verifyCount == 5)
-			redis.opsForValue().set(attemptsBlockKey, 1,Duration.ofMinutes(10));
+		if (verifyCount == ATTEMPTS_LIMIT)
+			redis.opsForValue().set(attemptsBlockKey, 1,Duration.ofMinutes(ATTEMPTS_BLOCK_TTL));
 		
 		throw new OtpMissMatchException();
 	}
