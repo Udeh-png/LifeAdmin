@@ -18,8 +18,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.UUID;
 
@@ -121,41 +119,37 @@ public class BusinessAccountService {
 		);
 	}
 	
-	public void updateHours(Map<DayOfWeek, BusinessAccount.DayHours> workTime, MyUserDetails userDetails, UpdateWorkHoursRequest request) {
-		BusinessAccount businessAccount = businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
+	public void updateWorkHours(MyUserDetails userDetails, UpdateWorkHoursRequest request) {
+		businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
 		
-		if (workTime.isEmpty())
-			throw new InvalidServiceException("Service hours must have at least one day, or be left empty");
+		Map<DayOfWeek, BusinessAccount.DayHours> workHours = request.getWorkTime();
 		
-		for (Map.Entry<DayOfWeek, BusinessAccount.DayHours> e : workTime.entrySet()) {
-			
-			BusinessAccount.DayHours d = e.getValue();
-			if (!d.openTime().isBefore(d.closeTime()))
-				throw new InvalidServiceException(e.getKey() + ": open must be before close");
-			
-			DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
-			LocalTime openTime = LocalTime.parse(d.getOpen());
-			LocalTime closeTime = LocalTime.parse(d.getClose());
-			
-			openTime.format(timeFormatter);
-			closeTime.format(timeFormatter);
-		}
+		if (workHours.isEmpty())
+			throw new InvalidWorkHoursException("Workhours must have at least one day");
 		
+		boolean isServiceUpdate = request.getServiceId() != null;
+		
+		Query query = Query.query(Criteria.where("_id").is(userDetails.getId()));
 		Update update = new Update();
 		
-//		Query query = Query.query(Criteria.where())
-//
-//
-//		mongoTemplate.updateFirst()
+		if (isServiceUpdate) {
+			query.addCriteria(
+					Criteria.where("service").elemMatch(Criteria.where("id").is(request.getServiceId()))
+			);
+		}
+		
+		for (Map.Entry<DayOfWeek, BusinessAccount.DayHours> e : workHours.entrySet()) {
+			BusinessAccount.DayHours d = e.getValue();
+			
+			if (!d.openTime().isBefore(d.closeTime()))
+				throw new InvalidWorkHoursException(e.getKey() + ": open must be before close");
+			
+			if (isServiceUpdate)
+				update.set("service.$.worktime."+e.getKey(), e.getValue());
+			
+			update.set("workTime."+e.getKey(), e.getValue());
+		}
+
+		mongoTemplate.updateFirst(query, update, BusinessAccount.class);
 	}
 }
-
-/*
-	businessRepo.findById(req.getBusinessId())
-				.orElseThrow(BusinessNotFoundException::new)
-				.getServices()
-				.stream()
-				.filter(s -> s.getId().equals(req.getServiceId()))
-				.findFirst()
-				.orElseThrow(ServiceNotFoundException::new);
-*/

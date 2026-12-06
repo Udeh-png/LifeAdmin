@@ -45,7 +45,7 @@ public class BusinessAccountController {
 	@PutMapping("/my-business/hours")
 	ResponseEntity<?> updateHours(@RequestBody @Valid UpdateWorkHoursRequest req,
 	                              @AuthenticationPrincipal MyUserDetails userDetails) {
-		businessAccountService.updateHours(req.getWorkTime(), userDetails, req);
+		businessAccountService.updateWorkHours(userDetails, req);
 		return ResponseEntity.noContent().build();
 	}
 }

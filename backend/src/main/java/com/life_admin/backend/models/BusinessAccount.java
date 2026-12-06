@@ -1,15 +1,15 @@
 package com.life_admin.backend.models;
 
+import com.life_admin.backend.exceptions.InvalidWorkHoursException;
 import jakarta.validation.constraints.Email;
 import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.*;
-import java.util.HashSet;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -57,17 +57,25 @@ public class BusinessAccount {
 	
 	@Data
 	@AllArgsConstructor
-	@NoArgsConstructor
 	public static class DayHours {
 		private String open;
 		private String close;
+		private final DayOfWeek dayOfWeek;
 		
-		public LocalTime openTime () {
-			return LocalTime.parse(open);
+		public LocalTime openTime() {
+			try {
+				return LocalTime.parse(open);
+			} catch (DateTimeParseException dtp) {
+				throw new InvalidWorkHoursException(this.dayOfWeek + ": Invalid open time format");
+			}
 		}
 		
-		public LocalTime closeTime () {
-			return LocalTime.parse(close);
+		public LocalTime closeTime() {
+			try {
+				return LocalTime.parse(close);
+			} catch (DateTimeParseException dtp) {
+				throw new InvalidWorkHoursException(this.dayOfWeek + ": Invalid close time format");
+			}
 		}
 	}
 }

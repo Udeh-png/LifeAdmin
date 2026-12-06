@@ -49,7 +49,7 @@ class DataSeeder {
 		// Clinic in Mainland: Mon-Fri 9:00-17:00, Saturday 9:00-13:00, closed Sunday
 		Map<DayOfWeek, DayHours> mainlandHours = weekdays("09:00", "17:00");
 		mainlandHours.put(DayOfWeek.SATURDAY,
-				new BusinessAccount.DayHours ("09:00", "13:00"));
+				new BusinessAccount.DayHours ("09:00", "13:00", DayOfWeek.SATURDAY));
 		BusinessAccount clinic2 = business("mainlandclinic@lifeadmin.test", pw,
 				"Mainland Health Center", "clinic", "Mainland", lagos, mainlandHours);
 		clinic2.setServices(List.of(
@@ -70,7 +70,7 @@ class DataSeeder {
 		// Gym in Mainland: Mon-Fri 8:00-20:00, Saturday 9:00-14:00, closed Sunday
 		Map<DayOfWeek, DayHours> sosoHours = weekdays("08:00", "20:00");
 		sosoHours.put(DayOfWeek.SATURDAY,
-				new DayHours("09:00","14:00"));
+				new DayHours("09:00","14:00", DayOfWeek.SATURDAY));
 		BusinessAccount gym2 = business("sosogym@lifeadmin.test", pw,
 				"Soso Gym", "gym", "Mainland", lagos, sosoHours);
 		gym2.setServices(List.of(
@@ -123,7 +123,7 @@ class DataSeeder {
 		Map<DayOfWeek, DayHours> map = new HashMap<>();
 		for (DayOfWeek day : List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
 				DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)) {
-			map.put(day, new DayHours(openHour, closeHour));
+			map.put(day, new DayHours(openHour, closeHour, day));
 		}
 		return map;
 	}
