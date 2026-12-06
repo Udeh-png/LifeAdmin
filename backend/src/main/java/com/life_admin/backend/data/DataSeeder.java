@@ -115,8 +115,6 @@ class DataSeeder {
 		BusinessAccount.Service s = new BusinessAccount.Service();
 		s.setId(id);
 		s.setName(name);
-		s.setSessionMin(Duration.ofMinutes(minMinutes));
-		s.setSessionMax(Duration.ofMinutes(maxMinutes));
 		s.setWorkTime(override);   // null means "use the business's working time"
 		return s;
 	}

@@ -8,6 +8,4 @@ public class UpdateServiceRequest {
 	private String name;
 	
 	private Long sessionDuration;
-	private Long sessionMax;
-	private Long sessionMin;
 }

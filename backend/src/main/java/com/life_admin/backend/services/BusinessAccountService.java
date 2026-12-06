@@ -3,13 +3,11 @@ package com.life_admin.backend.services;
 import com.life_admin.backend.DTOs.request.AddServicesRequest;
 import com.life_admin.backend.DTOs.request.ProfileSettingRequest;
 import com.life_admin.backend.DTOs.request.UpdateServiceRequest;
+import com.life_admin.backend.DTOs.request.UpdateWorkHoursRequest;
 import com.life_admin.backend.exceptions.*;
 import com.life_admin.backend.models.BusinessAccount;
 import com.life_admin.backend.repositories.BusinessAccountRepo;
 import com.life_admin.backend.security.MyUserDetails;
-import com.mongodb.client.result.UpdateResult;
-import com.networknt.schema.format.TimeFormat;
-import org.apache.coyote.BadRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -21,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.UUID;
@@ -43,26 +40,21 @@ public class BusinessAccountService {
 		
 		BusinessAccount.Service service = new BusinessAccount.Service();
 		service.setId(UUID.randomUUID().toString());
+		if (serviceReq.getServiceDuration() == null)
+			throw new InvalidServiceException("");
+		
+		if (serviceReq.getServiceName() == null)
+			throw new InvalidServiceException("");
+		
 		service.setName(serviceReq.getServiceName());
 		
-		if (serviceReq.getServiceDuration() != null && (serviceReq.getMinService() != null || serviceReq.getMaxService() != null)) {
-			throw new InvalidServiceException("Set only a fixed duration, or both a min and max");
-		}
+		if (serviceReq.getServiceDuration() <= 0)
+			throw new InvalidServiceException("Duration must be a positive whole integer greater than zero");
 		
-		if ((serviceReq.getMinService() == null || serviceReq.getMaxService() == null) && serviceReq.getServiceDuration() == null)
-			throw new InvalidServiceException("Set either a fixed duration, or both a min and max");
+		service.setSessionDuration(Duration.ofMinutes(serviceReq.getServiceDuration()));
 		
-		if (serviceReq.getServiceDuration() != null) {
-			if (serviceReq.getServiceDuration() <= 0) {
-				throw new InvalidServiceException("Duration must be a positive whole integer greater than zero");
-			}
-			service.setSessionDuration(Duration.ofMinutes(serviceReq.getServiceDuration()));
-		} else if (serviceReq.getMinService() <= serviceReq.getMaxService()) {
-			service.setSessionMin(Duration.ofMinutes(serviceReq.getMinService()));
-			service.setSessionMax(Duration.ofMinutes(serviceReq.getMaxService()));
-		} else throw new InvalidTimeRangeException("The min value can't be more than the max value, dumbass");
-		
-		service.setWorkTime(serviceReq.getWorkTime());
+		if (!serviceReq.getWorkTime().getDaysHoursMap().isEmpty())
+			service.setWorkTime(serviceReq.getWorkTime());
 		
 		Update update = new Update();
 		update.set("isPublished", true);
@@ -114,16 +106,6 @@ public class BusinessAccountService {
 				)
 		);
 		
-		Update update = getUpdate(req);
-		
-		mongoTemplate.updateFirst(
-				Query.query(criteria),
-				update,
-				BusinessAccount.class
-		);
-	}
-	
-	private static Update getUpdate(UpdateServiceRequest req) {
 		Update update = new Update();
 		
 		if (req.getName() != null)
@@ -132,21 +114,21 @@ public class BusinessAccountService {
 		if (req.getSessionDuration() != null && req.getSessionDuration() > 0)
 			update.set("service.$.sessionDuration", req.getSessionDuration());
 		
-		if (req.getSessionMax() != null && req.getSessionMax() > 0)
-			update.set("service.$.sessionMax", req.getSessionDuration());
-		
-		if (req.getSessionMin() != null && req.getSessionMin() > 0)
-			update.set("service.$.sessionMin", req.getSessionDuration());
-		
-		return update;
+		mongoTemplate.updateFirst(
+				Query.query(criteria),
+				update,
+				BusinessAccount.class
+		);
 	}
 	
-	public void updateHours(BusinessAccount.WorkTime workTime, ZoneId zoneId, MyUserDetails userDetails) {
+	public void updateHours(BusinessAccount.WorkTime workTime, MyUserDetails userDetails, UpdateWorkHoursRequest request) {
 		BusinessAccount businessAccount = businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
 		
 		if (workTime.getDaysHoursMap().isEmpty())
 			throw new InvalidServiceException("Service hours must have at least one day, or be left empty");
+		
 		for (Map.Entry<DayOfWeek, BusinessAccount.DayHours> e : workTime.getDaysHoursMap().entrySet()) {
+			
 			BusinessAccount.DayHours d = e.getValue();
 			if (!d.openTime().isBefore(d.closeTime()))
 				throw new InvalidServiceException(e.getKey() + ": open must be before close");
@@ -159,6 +141,12 @@ public class BusinessAccountService {
 			closeTime.format(timeFormatter);
 		}
 		
+		Update update = new Update();
+		
+//		Query query = Query.query(Criteria.where())
+//
+//
+//		mongoTemplate.updateFirst()
 	}
 }
 

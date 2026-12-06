@@ -58,17 +58,9 @@ public class BookingService {
 				).findFirst()
 				.orElseThrow(ServiceNotFoundException::new);
 		
-		if (service.getSessionDuration() != null) {
-			if (duration != service.getSessionDuration().toMinutes())
-				throw new CannotBookException("This service is fixed at "
-						+ service.getSessionDuration().toMinutes() + " mins");
-		} else if (duration > service.getSessionMax().toMinutes() ||
-				duration < service.getSessionMin().toMinutes()) {
-			throw new CannotBookException("This service has a maximum duration of "
-					+ service.getSessionMax().toMinutes()
-					+ " mins and a minimum of "
-					+ service.getSessionMin().toMinutes());
-		}
+		if (duration != service.getSessionDuration().toMinutes())
+			throw new CannotBookException("This service is fixed at "
+					+ service.getSessionDuration().toMinutes() + " mins");
 		
 		Duration requestedDuration = Duration.ofMinutes(duration);
 		

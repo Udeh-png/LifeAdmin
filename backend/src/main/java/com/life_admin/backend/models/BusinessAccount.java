@@ -41,9 +41,6 @@ public class BusinessAccount {
 	
 	private Long bookingSequence;
 	
-	private Duration sessionMax;
-	private Duration sessionMin;
-	
 	private String bookingApiUrl;
 	
 	@Data
@@ -54,8 +51,6 @@ public class BusinessAccount {
 		private String name;
 		
 		private Duration sessionDuration;
-		private Duration sessionMax;
-		private Duration sessionMin;
 		
 		private WorkTime workTime;
 	}
