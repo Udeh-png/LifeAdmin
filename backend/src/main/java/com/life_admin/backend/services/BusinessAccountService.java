@@ -53,7 +53,7 @@ public class BusinessAccountService {
 		
 		service.setSessionDuration(Duration.ofMinutes(serviceReq.getServiceDuration()));
 		
-		if (!serviceReq.getWorkTime().getDaysHoursMap().isEmpty())
+		if (!serviceReq.getWorkTime().isEmpty())
 			service.setWorkTime(serviceReq.getWorkTime());
 		
 		Update update = new Update();
@@ -121,13 +121,13 @@ public class BusinessAccountService {
 		);
 	}
 	
-	public void updateHours(BusinessAccount.WorkTime workTime, MyUserDetails userDetails, UpdateWorkHoursRequest request) {
+	public void updateHours(Map<DayOfWeek, BusinessAccount.DayHours> workTime, MyUserDetails userDetails, UpdateWorkHoursRequest request) {
 		BusinessAccount businessAccount = businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
 		
-		if (workTime.getDaysHoursMap().isEmpty())
+		if (workTime.isEmpty())
 			throw new InvalidServiceException("Service hours must have at least one day, or be left empty");
 		
-		for (Map.Entry<DayOfWeek, BusinessAccount.DayHours> e : workTime.getDaysHoursMap().entrySet()) {
+		for (Map.Entry<DayOfWeek, BusinessAccount.DayHours> e : workTime.entrySet()) {
 			
 			BusinessAccount.DayHours d = e.getValue();
 			if (!d.openTime().isBefore(d.closeTime()))

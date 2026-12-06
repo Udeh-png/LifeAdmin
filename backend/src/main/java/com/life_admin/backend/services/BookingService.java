@@ -277,7 +277,7 @@ public class BookingService {
 		if (!start.isBefore(end))
 			throw new InvalidTimeRangeException("Invalid time range bruh!");
 		
-		BusinessAccount.WorkTime workTime = service.getWorkTime() != null
+		Map<DayOfWeek, BusinessAccount.DayHours> workTime = service.getWorkTime() != null
 				? service.getWorkTime()
 				: business.getWorkingTime();
 		
@@ -288,7 +288,7 @@ public class BookingService {
 			throw new InvalidTimeRangeException("Are you dumb?");
 		
 		LocalDate bizDate = startInstant.atZone(business.getZoneId()).toLocalDate();
-		BusinessAccount.DayHours dayHours = workTime.getDaysHoursMap().get(bizDate.getDayOfWeek());
+		BusinessAccount.DayHours dayHours = workTime.get(bizDate.getDayOfWeek());
 		
 		if (dayHours == null)
 			throw new BusinessClosedException("Business is closed on " + bizDate.getDayOfWeek());

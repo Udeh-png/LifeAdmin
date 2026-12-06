@@ -18,10 +18,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class BusinessService {
@@ -95,9 +92,9 @@ public class BusinessService {
 				Criteria.where("appointmentStartTime").lt(dayEnd),
 				Criteria.where("appointmentEndTime").gt(dayStart)));
 		
-		BusinessAccount.WorkTime workTime = service.getWorkTime() != null ? service.getWorkTime() : businessAccount.getWorkingTime();
-		LocalTime openTime = workTime.getDaysHoursMap().get(date.getDayOfWeek()).openTime();
-		LocalTime closeTime = workTime.getDaysHoursMap().get(date.getDayOfWeek()).closeTime();
+		Map<DayOfWeek, BusinessAccount.DayHours> workTime = service.getWorkTime() != null ? service.getWorkTime() : businessAccount.getWorkingTime();
+		LocalTime openTime = workTime.get(date.getDayOfWeek()).openTime();
+		LocalTime closeTime = workTime.get(date.getDayOfWeek()).closeTime();
 		
 		List<Booking> bookings = mongoTemplate.find(query, Booking.class);
 		

@@ -32,7 +32,7 @@ public class BusinessAccount {
 	@NonNull
 	private List<Service> services;
 	@NonNull
-	private WorkTime workingTime;
+	private Map<DayOfWeek, DayHours> workingTime;
 	@NonNull
 	private ZoneId zoneId;
 	
@@ -52,14 +52,7 @@ public class BusinessAccount {
 		
 		private Duration sessionDuration;
 		
-		private WorkTime workTime;
-	}
-	
-	@Data
-	@AllArgsConstructor
-	@NoArgsConstructor
-	public static class WorkTime {
-		private Map<DayOfWeek, DayHours> daysHoursMap;
+		private Map<DayOfWeek, DayHours> workTime;
 	}
 	
 	@Data

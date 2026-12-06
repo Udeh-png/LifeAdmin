@@ -1,7 +1,6 @@
 package com.life_admin.backend.data;
 
 import com.life_admin.backend.models.BusinessAccount;
-import com.life_admin.backend.models.BusinessAccount.WorkTime;
 import com.life_admin.backend.models.BusinessAccount.DayHours;
 import com.life_admin.backend.models.UserAccount;
 import com.life_admin.backend.repositories.BusinessAccountRepo;
@@ -48,8 +47,8 @@ class DataSeeder {
 		businessRepo.save(clinic1);
 		
 		// Clinic in Mainland: Mon-Fri 9:00-17:00, Saturday 9:00-13:00, closed Sunday
-		WorkTime mainlandHours = weekdays("09:00", "17:00");
-		mainlandHours.getDaysHoursMap().put(DayOfWeek.SATURDAY,
+		Map<DayOfWeek, DayHours> mainlandHours = weekdays("09:00", "17:00");
+		mainlandHours.put(DayOfWeek.SATURDAY,
 				new BusinessAccount.DayHours ("09:00", "13:00"));
 		BusinessAccount clinic2 = business("mainlandclinic@lifeadmin.test", pw,
 				"Mainland Health Center", "clinic", "Mainland", lagos, mainlandHours);
@@ -69,8 +68,8 @@ class DataSeeder {
 		businessRepo.save(gym1);
 		
 		// Gym in Mainland: Mon-Fri 8:00-20:00, Saturday 9:00-14:00, closed Sunday
-		WorkTime sosoHours = weekdays("08:00", "20:00");
-		sosoHours.getDaysHoursMap().put(DayOfWeek.SATURDAY,
+		Map<DayOfWeek, DayHours> sosoHours = weekdays("08:00", "20:00");
+		sosoHours.put(DayOfWeek.SATURDAY,
 				new DayHours("09:00","14:00"));
 		BusinessAccount gym2 = business("sosogym@lifeadmin.test", pw,
 				"Soso Gym", "gym", "Mainland", lagos, sosoHours);
@@ -97,7 +96,7 @@ class DataSeeder {
 	}
 	
 	private static BusinessAccount business(String email, String pw, String name, String category,
-	                                        String location, ZoneId zone, WorkTime hours) {
+	                                        String location, ZoneId zone, Map<DayOfWeek, DayHours> hours) {
 		BusinessAccount b = new BusinessAccount();
 		b.setEmail(email);
 		b.setPassword(pw);
@@ -111,7 +110,7 @@ class DataSeeder {
 	}
 	
 	private static BusinessAccount.Service service(String id, String name, int minMinutes,
-	                                               int maxMinutes, WorkTime override) {
+	                                               int maxMinutes, Map<DayOfWeek, DayHours> override) {
 		BusinessAccount.Service s = new BusinessAccount.Service();
 		s.setId(id);
 		s.setName(name);
@@ -120,12 +119,12 @@ class DataSeeder {
 	}
 	
 	// Monday to Friday with the same hours
-	private static WorkTime weekdays(String openHour, String closeHour) {
+	private static Map<DayOfWeek, DayHours> weekdays(String openHour, String closeHour) {
 		Map<DayOfWeek, DayHours> map = new HashMap<>();
 		for (DayOfWeek day : List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
 				DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)) {
 			map.put(day, new DayHours(openHour, closeHour));
 		}
-		return new WorkTime(map);
+		return map;
 	}
 }

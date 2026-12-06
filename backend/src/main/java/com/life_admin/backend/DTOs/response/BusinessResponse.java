@@ -5,8 +5,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.Instant;
+import java.time.DayOfWeek;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @AllArgsConstructor
@@ -17,7 +18,7 @@ public class BusinessResponse {
 	private String email;
 	private String category;
 	private String location;
-	private BusinessAccount.WorkTime workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
 	private List<BusinessAccount.Service> services;
 	
 	public BusinessResponse (BusinessAccount b) {

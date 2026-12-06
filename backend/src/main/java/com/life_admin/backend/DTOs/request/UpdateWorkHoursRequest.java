@@ -4,13 +4,14 @@ import com.life_admin.backend.models.BusinessAccount;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
-import java.time.ZoneId;
+import java.time.DayOfWeek;
+import java.util.Map;
 
 @Data
 public class UpdateWorkHoursRequest {
 	
 	@NotEmpty
-	private BusinessAccount.WorkTime workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
 	
 	@NotEmpty
 	String serviceId;

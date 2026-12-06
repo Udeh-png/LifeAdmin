@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.DayOfWeek;
+import java.util.Map;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -21,5 +24,5 @@ public class AddServicesRequest {
 	@NotNull
 	private Long serviceDuration;
 	
-	private BusinessAccount.WorkTime workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
 }
