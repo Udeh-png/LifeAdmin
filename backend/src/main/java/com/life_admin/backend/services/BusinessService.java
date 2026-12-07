@@ -7,27 +7,27 @@ import com.life_admin.backend.exceptions.BusinessNotFoundException;
 import com.life_admin.backend.exceptions.ServiceNotFoundException;
 import com.life_admin.backend.models.Booking;
 import com.life_admin.backend.models.BusinessAccount;
-import com.life_admin.backend.repositories.BookingRepo;
 import com.life_admin.backend.repositories.BusinessAccountRepo;
-import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.utils.Interval;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class BusinessService {
-	@Autowired
-	BusinessAccountRepo businessRepo;
-	@Autowired
-	BookingRepo bookingRepo;
-	@Autowired
-	MongoTemplate mongoTemplate;
+	private final BusinessAccountRepo businessRepo;
+	private final MongoTemplate mongoTemplate;
+	
+	public BusinessService(BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate) {
+		this.businessRepo = businessRepo;
+		this.mongoTemplate = mongoTemplate;
+	}
 	
 	public List<BusinessResponse> search(String name, String category, String location, List<String> services, String operator) {
 		List<Criteria> criteriaList = new ArrayList<>();
@@ -71,55 +71,42 @@ public class BusinessService {
 		return new BusinessResponse(account);
 	}
 	
-	public List<Interval> getAvailableSlots(String businessId, String serviceId, LocalDate date, MyUserDetails user) {
-		BusinessAccount businessAccount = businessRepo.findById(businessId).orElseThrow(BusinessNotFoundException::new);
+	public List<Interval> getAvailableSlots(String businessId, String serviceId, LocalDate date) {
+		BusinessAccount business = businessRepo.findById(businessId).orElseThrow(BusinessNotFoundException::new);
 		
-		BusinessAccount.Service service = businessAccount.getServices()
+		BusinessAccount.Service service = business.getServices()
 				.stream()
-				.filter(
-						s -> s.getId().equals(serviceId)
-				).findFirst()
-				.orElseThrow(ServiceNotFoundException::new);
+				.filter(s -> s.getId().equals(serviceId)).findFirst().orElseThrow(ServiceNotFoundException::new);
 		
-		ZoneId zone = businessAccount.getZoneId();
+		Map<DayOfWeek, BusinessAccount.DayHours> workhours = service.getWorkTime() != null ? service.getWorkTime() : business.getWorkingTime();
 		
-		Instant dayStart = date.atStartOfDay(zone).toInstant();
-		Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
+		LocalTime openTime = workhours.get(date.getDayOfWeek()).openTime();
+		LocalTime closeTime = workhours.get(date.getDayOfWeek()).closeTime();
 		
-		Query query = Query.query(new Criteria().andOperator(
-				Criteria.where("businessId").is(businessAccount.getId()),
-				Criteria.where("status").ne(BookingStatus.CANCELLED),
-				Criteria.where("appointmentStartTime").lt(dayEnd),
-				Criteria.where("appointmentEndTime").gt(dayStart)));
+		List<Interval> intervals = new ArrayList<>();
 		
-		Map<DayOfWeek, BusinessAccount.DayHours> workTime = service.getWorkTime() != null ? service.getWorkTime() : businessAccount.getWorkingTime();
-		LocalTime openTime = workTime.get(date.getDayOfWeek()).openTime();
-		LocalTime closeTime = workTime.get(date.getDayOfWeek()).closeTime();
-		
-		List<Booking> bookings = mongoTemplate.find(query, Booking.class);
-		
-		List<Interval> freeTimeIntervals = new ArrayList<>();
-		
-		List<Interval> bookingIntervals = bookings.stream()
-				.map(
-						booking -> new Interval(
-										LocalTime.ofInstant(booking.getAppointmentStartTime(), zone),
-										LocalTime.ofInstant(booking.getAppointmentEndTime(), zone)
-								)
-				).toList();
-		
-		LocalTime currentStart = openTime;
-		
-		for (Interval i : bookingIntervals.stream().sorted(Comparator.comparing(Interval::start)).toList()) {
-			if (i.start().isAfter(currentStart)) {
-				freeTimeIntervals.add(new Interval(currentStart, i.start()));
-				currentStart = i.end();
-			}
+		LocalTime time = openTime;
+		while (!time.equals(closeTime)) {
+			Instant startTimeInst = time.atDate(date).atZone(business.getZoneId()).toInstant();
+			Instant endTimeInst = time.atDate(date).atZone(business.getZoneId()).toInstant().plus(service.getSessionDuration());
+			
+			Query query = Query.query(
+					new Criteria().andOperator(
+							Criteria.where("businessId").is(business.getId()),
+							Criteria.where("appointmentStartTime").lte(endTimeInst),
+							Criteria.where("appointmentEndTime").gt(startTimeInst)
+					)
+			);
+			
+			if (!mongoTemplate.exists(query, Booking.class))
+				intervals.add(new Interval(time, time.plusMinutes(service.getSessionDuration().toMinutes())));
+			
+			time = time.plusMinutes(service.getSessionDuration().toMinutes());
 		}
 		
-		if (currentStart.isBefore(closeTime))
-			freeTimeIntervals.add(new Interval(currentStart, closeTime));
-		
-		return freeTimeIntervals;
+		return intervals;
 	}
 }
+
+
+// service.getAvailableStartTimes("6b15ffff64e5dcaab17ebc2e", "svc-clinic1-consult", 2026-12-08);

@@ -7,7 +7,6 @@ import com.life_admin.backend.utils.Interval;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -55,7 +54,6 @@ public class BusinessTools {
 					"For 'today', use today's date.")
 			LocalDate date) {
 		
-		MyUserDetails userDetails = (MyUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-		return service.getAvailableSlots(businessId, serviceId, date, userDetails);
+		return service.getAvailableSlots(businessId, serviceId, date);
 	}
 }

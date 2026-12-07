@@ -4,7 +4,9 @@ import com.life_admin.backend.exceptions.InvalidWorkHoursException;
 import jakarta.validation.constraints.Email;
 import lombok.*;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.*;
 import java.time.format.DateTimeParseException;
@@ -60,6 +62,7 @@ public class BusinessAccount {
 	public static class DayHours {
 		private String open;
 		private String close;
+		@Transient
 		private final DayOfWeek dayOfWeek;
 		
 		public LocalTime openTime() {

@@ -1,16 +1,13 @@
 package com.life_admin.backend.controllers;
 
 import com.life_admin.backend.DTOs.response.BusinessResponse;
-import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.BusinessService;
 
 import com.life_admin.backend.utils.Interval;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +43,9 @@ public class BusinessController {
 	@GetMapping("/{businessId}/available-slots")
 	ResponseEntity<?> getAvailableSlots (
 			@PathVariable String businessId,
-			@RequestBody AvailableSlotsRequests req,
-			@AuthenticationPrincipal MyUserDetails user
+			@RequestBody AvailableSlotsRequests req
 	) {
-		List<Interval> list = businessService.getAvailableSlots(businessId, req.serviceId(), req.date(), user);
+		List<Interval> list = businessService.getAvailableSlots(businessId, req.serviceId(), req.date());
 		
 		return ResponseEntity.ok(list);
 	}
