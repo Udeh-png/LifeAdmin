@@ -15,7 +15,7 @@ import com.life_admin.backend.services.redis_services.BookingInFlightRedisServic
 import com.life_admin.backend.services.redis_services.PendingBookingRedisService;
 import com.life_admin.backend.utils.ResolvedBookingRequest;
 import com.mongodb.MongoException;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.resend.core.exception.ResendException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -25,24 +25,30 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
 public class BookingService {
-	@Autowired
-	private BookingRepo bookingRepo;
-	@Autowired
-	private BusinessAccountRepo businessRepo;
-	@Autowired
-	private MongoTemplate mongoTemplate;
-	@Autowired
-	private TransactionTemplate template;
-	@Autowired
-	private PendingBookingRedisService pendingBookingRedisService;
-	@Autowired
-	private BookingInFlightRedisService bookingInFlightRedisService;
+	private final BookingRepo bookingRepo;
+	private final BusinessAccountRepo businessRepo;
+	private final MongoTemplate mongoTemplate;
+	private final TransactionTemplate template;
+	private final PendingBookingRedisService pendingBookingRedisService;
+	private final BookingInFlightRedisService bookingInFlightRedisService;
+	private final BookingEmailService emailService;
+	
+	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, BookingEmailService emailService) {
+		this.bookingRepo = bookingRepo;
+		this.businessRepo = businessRepo;
+		this.mongoTemplate = mongoTemplate;
+		this.template = template;
+		this.pendingBookingRedisService = pendingBookingRedisService;
+		this.bookingInFlightRedisService = bookingInFlightRedisService;
+		this.emailService = emailService;
+	}
 	
 	public ResolvedBookingRequest resolveBookingRequest(String businessId, String serviceId,
 	                                                    Long duration, LocalDateTime requestedStartTime,
@@ -105,14 +111,20 @@ public class BookingService {
 		for (; ; ) {
 			attempts++;
 			try {
-				return template.execute(status ->
-						createBookingTransactional(
-								resolvedRequest.getService(),
-								user,
-								resolvedRequest.getBusiness(),
-								request.getAppointmentStartTime(),
-								resolvedRequest.getRequestedEndTime()
-						)
+				return template.execute(status->
+						{
+							try {
+								return createBookingTransactional(
+										resolvedRequest.getService(),
+										user,
+										resolvedRequest.getBusiness(),
+										request.getAppointmentStartTime(),
+										resolvedRequest.getRequestedEndTime()
+								);
+							} catch (ResendException e) {
+								throw new RuntimeException(e);
+							}
+						}
 				);
 			} catch (DataAccessException e) {
 				if (!isTransient(e))
@@ -152,13 +164,19 @@ public class BookingService {
 			attempts++;
 			try {
 				return template.execute(status ->
-						createBookingTransactional(
-								resolvedRequest.getService(),
-								user,
-								resolvedRequest.getBusiness(),
-								request.getAppointmentStartTime(),
-								resolvedRequest.getRequestedEndTime()
-						)
+						{
+							try {
+								return createBookingTransactional(
+										resolvedRequest.getService(),
+										user,
+										resolvedRequest.getBusiness(),
+										request.getAppointmentStartTime(),
+										resolvedRequest.getRequestedEndTime()
+								);
+							} catch (ResendException e) {
+								throw new RuntimeException(e);
+							}
+						}
 				);
 			} catch (DataAccessException e) {
 				if (!isTransient(e))
@@ -226,7 +244,7 @@ public class BookingService {
 	
 	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, MyUserDetails user,
 	                                                         BusinessAccount businessAccount, LocalDateTime requestedStartTime,
-	                                                         LocalDateTime requestedEndTime) {
+	                                                         LocalDateTime requestedEndTime) throws ResendException {
 		mongoTemplate.updateFirst(
 				Query.query(Criteria.where("_id").is(businessAccount.getId())),
 				new Update().inc("bookingSequence", 1),
@@ -245,9 +263,8 @@ public class BookingService {
 		if (mongoTemplate.exists(query, Booking.class))
 			throw new ScheduleConflict("Time slot not available, please select another time");
 		
-		if (businessAccount.getBookingApiUrl() != null) {
-			// call booking api url
-		}
+		Instant startInstant = requestedStartTime.atZone(user.getZoneId()).toInstant();
+		Instant endInstant = requestedEndTime.atZone(user.getZoneId()).toInstant();
 		
 		Booking booking = (new Booking(
 				user.getId(),
@@ -255,8 +272,8 @@ public class BookingService {
 				businessAccount.getName(),
 				service.getName(),
 				service.getId(),
-				requestedStartTime.atZone(user.getZoneId()).toInstant(),
-				requestedEndTime.atZone(user.getZoneId()).toInstant(),
+				startInstant,
+				endInstant,
 				BookingStatus.CONFIRMED,
 				Instant.now(),
 				Instant.now()
@@ -268,6 +285,26 @@ public class BookingService {
 				user.getEmail()
 		));
 		bookingRepo.save(booking);
+		
+		emailService.sendEmail(
+				user.getEmail(),
+				null,
+				businessAccount.getName(),
+				"Booking Confirmation",
+				user.getUsername(),
+				service.getName(),
+				startInstant.atZone(businessAccount.getZoneId()).toLocalDateTime()
+		);
+		
+		emailService.sendEmail(
+				user.getEmail(),
+				startInstant.minus(24, ChronoUnit.HOURS),
+				businessAccount.getName(),
+				"Appointment Reminder",
+				user.getUsername(),
+				service.getName(),
+				startInstant.atZone(businessAccount.getZoneId()).toLocalDateTime()
+		);
 		
 		return new CreateBookingResponse(booking, businessAccount.getZoneId());
 	}
@@ -312,6 +349,7 @@ public class BookingService {
 		}
 	}
 	
+	@SuppressWarnings("BooleanMethodIsAlwaysInverted")
 	private boolean isTransient(Throwable t) {
 		for (; t != null; t = t.getCause()) {
 			if (t instanceof MongoException me && me.hasErrorLabel("TransientTransactionError"))

@@ -43,9 +43,10 @@ public class BusinessController {
 	@GetMapping("/{businessId}/available-slots")
 	ResponseEntity<?> getAvailableSlots (
 			@PathVariable String businessId,
-			@RequestBody AvailableSlotsRequests req
+			@RequestParam String serviceId,
+			@RequestParam LocalDate date
 	) {
-		List<Interval> list = businessService.getAvailableSlots(businessId, req.serviceId(), req.date());
+		List<Interval> list = businessService.getAvailableSlots(businessId, serviceId, date);
 		
 		return ResponseEntity.ok(list);
 	}

@@ -38,6 +38,10 @@ public class BusinessAccount {
 	@NonNull
 	private ZoneId zoneId;
 	
+	private String description;
+	
+	private List<Map<String, String>> socials;
+	
 	private boolean emailIsVerified;
 	private boolean isPublished;
 	
