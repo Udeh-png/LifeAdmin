@@ -2,7 +2,6 @@ package com.life_admin.backend.services;
 
 import com.life_admin.backend.DTOs.response.BusinessResponse;
 
-import com.life_admin.backend.enums.BookingStatus;
 import com.life_admin.backend.exceptions.BusinessNotFoundException;
 import com.life_admin.backend.exceptions.ServiceNotFoundException;
 import com.life_admin.backend.models.Booking;
@@ -15,9 +14,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 @Service
 public class BusinessService {
@@ -29,7 +26,7 @@ public class BusinessService {
 		this.mongoTemplate = mongoTemplate;
 	}
 	
-	public List<BusinessResponse> search(String name, String category, String location, List<String> services, String operator) {
+	public List<BusinessResponse> search(String name, String category, String country, String state, String area, List<String> services, String operator) {
 		List<Criteria> criteriaList = new ArrayList<>();
 		if (name != null)
 			criteriaList.add(Criteria.where("name").regex(name, "i"));
@@ -37,8 +34,14 @@ public class BusinessService {
 		if (category != null)
 			criteriaList.add(Criteria.where("category").is(category));
 		
-		if (location != null)
-			criteriaList.add(Criteria.where("location").regex(location, "i"));
+		if (country != null)
+			criteriaList.add(Criteria.where("location.country").regex(country, "i"));
+		
+		if (state != null)
+			criteriaList.add(Criteria.where("location.state").regex(state, "i"));
+		
+		if (area != null)
+			criteriaList.add(Criteria.where("location.area").regex(area, "i"));
 		
 		if (services != null && !services.isEmpty()) {
 			if ("AND".equalsIgnoreCase(operator))
@@ -87,8 +90,8 @@ public class BusinessService {
 		
 		LocalTime time = openTime;
 		while (!time.equals(closeTime)) {
-			Instant startTimeInst = time.atDate(date).atZone(business.getZoneId()).toInstant();
-			Instant endTimeInst = time.atDate(date).atZone(business.getZoneId()).toInstant().plus(service.getSessionDuration());
+			Instant startTimeInst = time.atDate(date).atZone(business.zone()).toInstant();
+			Instant endTimeInst = time.atDate(date).atZone(business.zone()).toInstant().plus(service.getSessionDuration());
 			
 			Query query = Query.query(
 					new Criteria().andOperator(

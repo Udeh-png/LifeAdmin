@@ -218,7 +218,7 @@ public class BookingService {
 		
 		BusinessAccount business = resolvedRequest.getBusiness();
 		ZoneId userZone = user.getZoneId();
-		ZoneId businessZone = business.getZoneId();
+		ZoneId businessZone = business.zone();
 		LocalDateTime requestedEndTime = resolvedRequest.getRequestedEndTime();
 		
 		String pendingId = pendingBookingRedisService.save(new CreateBookingRequest(
@@ -238,7 +238,7 @@ public class BookingService {
 				userZone.toString(),
 				requestedStartTime.atZone(userZone).toInstant().atZone(businessZone).toOffsetDateTime().toString(),
 				requestedEndTime.atZone(userZone).toInstant().atZone(businessZone).toOffsetDateTime().toString(),
-				business.getZoneId().toString()
+				business.zone().toString()
 		);
 	}
 	
@@ -293,7 +293,7 @@ public class BookingService {
 				"Booking Confirmation",
 				user.getUsername(),
 				service.getName(),
-				startInstant.atZone(businessAccount.getZoneId()).toLocalDateTime()
+				startInstant.atZone(businessAccount.zone()).toLocalDateTime()
 		);
 		
 		emailService.sendEmail(
@@ -303,10 +303,10 @@ public class BookingService {
 				"Appointment Reminder",
 				user.getUsername(),
 				service.getName(),
-				startInstant.atZone(businessAccount.getZoneId()).toLocalDateTime()
+				startInstant.atZone(businessAccount.zone()).toLocalDateTime()
 		);
 		
-		return new CreateBookingResponse(booking, businessAccount.getZoneId());
+		return new CreateBookingResponse(booking, businessAccount.zone());
 	}
 	
 	public void checkWithinOpeningHours(BusinessAccount business, BusinessAccount.Service service,
@@ -324,14 +324,14 @@ public class BookingService {
 		if (startInstant.isBefore(Instant.now()))
 			throw new InvalidTimeRangeException("Are you dumb?");
 		
-		LocalDate bizDate = startInstant.atZone(business.getZoneId()).toLocalDate();
+		LocalDate bizDate = startInstant.atZone(business.zone()).toLocalDate();
 		BusinessAccount.DayHours dayHours = workTime.get(bizDate.getDayOfWeek());
 		
 		if (dayHours == null)
 			throw new BusinessClosedException("Business is closed on " + bizDate.getDayOfWeek());
 		
-		Instant bizOpenInstant = bizDate.atTime(dayHours.openTime()).atZone(business.getZoneId()).toInstant();
-		Instant bizCloseInstant = bizDate.atTime(dayHours.closeTime()).atZone(business.getZoneId()).toInstant();
+		Instant bizOpenInstant = bizDate.atTime(dayHours.openTime()).atZone(business.zone()).toInstant();
+		Instant bizCloseInstant = bizDate.atTime(dayHours.closeTime()).atZone(business.zone()).toInstant();
 		
 		if (startInstant.isBefore(bizOpenInstant) || endInstant.isAfter(bizCloseInstant))
 			throw new BusinessClosedException(bizOpenInstant.atZone(userZoneId).toLocalTime(), bizCloseInstant.atZone(userZoneId).toLocalTime());
@@ -386,7 +386,7 @@ public class BookingService {
 		
 		BusinessAccount business = businessRepo.findById(booking.getBusinessId()).orElseThrow(BusinessNotFoundException::new);
 		
-		return new BookingResponse(booking, business.getZoneId());
+		return new BookingResponse(booking, business.zone());
 	}
 	
 	public List<BookingResponse> getBookings(String serviceName, String username, String businessName,
@@ -432,7 +432,7 @@ public class BookingService {
 	private List<BookingResponse> bookingsToBookingResponses (List<Booking> bookings) {
 		Set<String> ids = bookings.stream().map(Booking::getBusinessId).collect(Collectors.toSet());
 		
-		Map<String, ZoneId> zoneIdMap = businessRepo.findAllById(ids).stream().collect(Collectors.toMap(BusinessAccount::getId, BusinessAccount::getZoneId));
+		Map<String, ZoneId> zoneIdMap = businessRepo.findAllById(ids).stream().collect(Collectors.toMap(BusinessAccount::getId, BusinessAccount::zone));
 		
 		List<BookingResponse> bookingResponses = new ArrayList<>();
 		

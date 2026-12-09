@@ -38,54 +38,54 @@ class DataSeeder {
 		encodedPassword = passwordEncoder.encode("password123");
 		
 		// Gyms
-		businessRepo.save(business("fithub@savis.test", "FitHub Lagos", "gym", "Lekki", LAGOS,
+		businessRepo.save(business("fithub@savis.test", "FitHub Lagos", "gym",
 				plus(hours("06:00", "21:00", MON_FRI), "08:00", "16:00", SATURDAY),
 				services(
 						service("svc-fithub-pt", "Personal Training", 60),
 						service("svc-fithub-spin", "Spin Class", 45),
 						service("svc-fithub-yoga", "Yoga", 60))));
 		
-		businessRepo.save(business("sosogym@savis.test", "Soso Gym", "gym", "Mainland", LAGOS,
+		businessRepo.save(business("sosogym@savis.test", "Soso Gym", "gym",
 				hours("07:00", "20:00", MON_SAT),
 				services(
 						service("svc-soso-swim", "Swimming Lessons", 45),
 						service("svc-soso-box", "Boxing", 60))));
 		
-		businessRepo.save(business("strengthlab@savis.test", "Lekki Strength Lab", "gym", "Lekki", LAGOS,
+		businessRepo.save(business("strengthlab@savis.test", "Lekki Strength Lab", "gym",
 				hours("06:00", "22:00", EVERY_DAY),
 				services(
 						service("svc-strength-session", "Strength Session", 60),
 						service("svc-strength-pilates", "Pilates", 45))));
 		
-		businessRepo.save(business("islandflow@savis.test", "Island Flow Studio", "gym", "Victoria Island", LAGOS,
+		businessRepo.save(business("islandflow@savis.test", "Island Flow Studio", "gym",
 				plus(hours("07:00", "20:30", MON_FRI), "09:00", "14:00", SATURDAY),
 				services(
 						service("svc-flow-yoga", "Yoga Flow", 60),
 						service("svc-flow-spin", "Spin", 45))));
 		
 		// Restaurants
-		businessRepo.save(business("mamaput@savis.test", "Mama Put Kitchen", "restaurant", "Victoria Island", LAGOS,
+		businessRepo.save(business("mamaput@savis.test", "Mama Put Kitchen", "restaurant",
 				hours("12:00", "23:00", EVERY_DAY),
 				services(
 						service("svc-mama-2", "Table for 2", 90),
 						service("svc-mama-4", "Table for 4", 90),
 						service("svc-mama-private", "Private Dining", 120))));
 		
-		businessRepo.save(business("yabagrill@savis.test", "Yaba Grill House", "restaurant", "Yaba", LAGOS,
+		businessRepo.save(business("yabagrill@savis.test", "Yaba Grill House", "restaurant",
 				hours("12:00", "22:00", MON_SAT),
 				services(
 						service("svc-yaba-2", "Table for 2", 60),
 						service("svc-yaba-6", "Table for 6", 90))));
 		
 		// Salons
-		businessRepo.save(business("glowlekki@savis.test", "Glow Lekki Salon", "salon", "Lekki", LAGOS,
+		businessRepo.save(business("glowlekki@savis.test", "Glow Lekki Salon", "salon",
 				hours("09:00", "19:00", TUE_SAT),
 				services(
 						service("svc-glow-cut", "Haircut", 45),
 						service("svc-glow-braids", "Braids", 180),
 						service("svc-glow-beard", "Beard Trim", 20))));
 		
-		businessRepo.save(business("ikejacrown@savis.test", "Ikeja Crown Barbers", "salon", "Ikeja", LAGOS,
+		businessRepo.save(business("ikejacrown@savis.test", "Ikeja Crown Barbers", "salon",
 				hours("08:00", "20:00", MON_SAT),
 				services(
 						service("svc-crown-cut", "Haircut", 30),
@@ -93,14 +93,14 @@ class DataSeeder {
 						service("svc-crown-colour", "Hair Colour", 90))));
 		
 		// Clinics
-		businessRepo.save(business("lagosmedical@savis.test", "Lagos Medical Clinic", "clinic", "Lekki", LAGOS,
+		businessRepo.save(business("lagosmedical@savis.test", "Lagos Medical Clinic", "clinic",
 				plus(hours("09:00", "19:00", MON_FRI), "10:00", "14:00", SATURDAY),
 				services(
 						service("svc-clinic1-consult", "Consultation", 30),
 						service("svc-clinic1-vacc", "Vaccination", 15),
 						service("svc-clinic1-lab", "Lab Test", 30))));
 		
-		businessRepo.save(business("mainlandhealth@savis.test", "Mainland Health Center", "clinic", "Mainland", LAGOS,
+		businessRepo.save(business("mainlandhealth@savis.test", "Mainland Health Center", "clinic",
 				hours("08:00", "17:00", MON_FRI),
 				services(
 						service("svc-clinic2-consult", "Consultation", 30),
@@ -112,15 +112,13 @@ class DataSeeder {
 		userRepo.save(user("tunde", "tunde@savis.test", "+2348012345678", LAGOS));
 	}
 	
-	private BusinessAccount business(String email, String name, String category, String location,
-	                                 ZoneId zone, Map<DayOfWeek, DayHours> hours, List<Service> services) {
+	private BusinessAccount business(String email, String name, String category,
+	                                 Map<DayOfWeek, DayHours> hours, List<Service> services) {
 		BusinessAccount b = new BusinessAccount();
 		b.setEmail(email);
 		b.setPassword(encodedPassword);
 		b.setName(name);
 		b.setCategory(category);
-		b.setLocation(location);
-		b.setZoneId(zone);
 		b.setWorkingTime(hours);
 		b.setServices(services);
 		b.setEmailIsVerified(true);

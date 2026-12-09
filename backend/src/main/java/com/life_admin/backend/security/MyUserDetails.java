@@ -3,7 +3,6 @@ package com.life_admin.backend.security;
 import com.life_admin.backend.models.BusinessAccount;
 import com.life_admin.backend.models.UserAccount;
 import lombok.Getter;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -44,7 +43,7 @@ public class MyUserDetails implements UserDetails {
 		this.username = business.getName();
 		this.email = business.getEmail();
 		this.password = business.getPassword();
-		this.zoneId = business.getZoneId();
+		this.zoneId = business.zone();
 		this.authorities = List.of(new SimpleGrantedAuthority("BUSINESS"));
 		phoneNumber = null;
 	}

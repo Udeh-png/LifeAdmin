@@ -27,15 +27,18 @@ public class BusinessTools {
 			@McpToolParam(description = "Business type. One of: clinic, gym. Leave empty to search all types.",
 					required = false) String category,
 			
-			@McpToolParam(description = "Area name, e.g. 'Lekki' or 'Mainland'. Partial match, case-insensitive. Leave empty to ignore.",
-					required = false) String location,
+			@McpToolParam(required = false) String country,
+			
+			@McpToolParam(required = false) String state,
+			
+			@McpToolParam(required = false) String area,
 			
 			@McpToolParam(description = "Service names the business must offer, e.g. ['vaccination', 'lab test']. Each name is matched partially. Leave empty to ignore.",
 					required = false) List<String> services,
 			
 			@McpToolParam(description = "How to combine multiple services: 'AND' means the business must offer all of them, 'OR' means at least one. Defaults to AND. Only used when services is set.",
 					required = false) String operator) {
-		return service.search(name, category, location, services, operator);
+		return service.search(name, category, country, state, area, services, operator);
 	}
 	
 	@McpTool(name = "get_free_times",

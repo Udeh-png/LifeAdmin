@@ -17,7 +17,7 @@ public class BusinessResponse {
 	private String name;
 	private String email;
 	private String category;
-	private String location;
+	private BusinessAccount.Location location;
 	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
 	private List<BusinessAccount.Service> services;
 	

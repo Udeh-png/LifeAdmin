@@ -6,7 +6,6 @@ import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.*;
 import java.time.format.DateTimeParseException;
@@ -30,13 +29,11 @@ public class BusinessAccount {
 	@NonNull
 	private String category;
 	@NonNull
-	private String location; // TODO: change location to an object with state, area, city, country and address fields
+	private Location location;
 	@NonNull
 	private List<Service> services;
 	@NonNull
 	private Map<DayOfWeek, DayHours> workingTime;
-	@NonNull
-	private ZoneId zoneId;
 	
 	private String description;
 	
@@ -46,8 +43,6 @@ public class BusinessAccount {
 	private boolean isPublished;
 	
 	private Long bookingSequence;
-	
-	private String bookingApiUrl;
 	
 	@Data
 	@AllArgsConstructor
@@ -84,5 +79,26 @@ public class BusinessAccount {
 				throw new InvalidWorkHoursException(this.dayOfWeek + ": Invalid close time format");
 			}
 		}
+	}
+	
+	@Data
+	@AllArgsConstructor
+	public static  class Location {
+		@NonNull
+		private String country;
+		
+		@NonNull
+		private String state;
+		
+		@NonNull
+		private String city;
+		private String area;
+		private String address;
+		private String postalCode;
+		private ZoneId zoneId;
+	}
+	
+	public ZoneId zone() {
+		return location.getZoneId();
 	}
 }

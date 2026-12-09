@@ -25,11 +25,13 @@ public class BusinessController {
 	ResponseEntity<?> search(
 			@RequestParam(required = false) String name,
 			@RequestParam(required = false) String category,
-			@RequestParam(required = false) String location,
+			@RequestParam(required = false) String country,
+			@RequestParam(required = false) String state,
+			@RequestParam(required = false) String area,
 			@RequestParam(required = false) List<String> services,
 			@RequestParam(defaultValue = "AND") String operator
 	) {
-		List<BusinessResponse> businesses = businessService.search(name, category, location, services, operator);
+		List<BusinessResponse> businesses = businessService.search(name, category, country, state, area, services, operator);
 		
 		return ResponseEntity.ok(Map.of("businesses", businesses));
 	}
