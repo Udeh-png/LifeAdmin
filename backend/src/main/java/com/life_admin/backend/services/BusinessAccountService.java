@@ -51,8 +51,8 @@ public class BusinessAccountService {
 		
 		service.setSessionDuration(Duration.ofMinutes(serviceReq.getServiceDuration()));
 		
-		if (!serviceReq.getWorkTime().isEmpty())
-			service.setWorkTime(serviceReq.getWorkTime());
+		if (!serviceReq.getWorkHours().isEmpty())
+			service.setWorkHours(serviceReq.getWorkHours());
 		
 		Update update = new Update();
 		update.set("isPublished", true);
@@ -122,7 +122,7 @@ public class BusinessAccountService {
 	public void updateWorkHours(MyUserDetails userDetails, UpdateWorkHoursRequest request) {
 		businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
 		
-		Map<DayOfWeek, BusinessAccount.DayHours> workHours = request.getWorkTime();
+		Map<DayOfWeek, BusinessAccount.DayHours> workHours = request.getWorkHours();
 		
 		if (workHours.isEmpty())
 			throw new InvalidWorkHoursException("Workhours must have at least one day");
@@ -145,9 +145,9 @@ public class BusinessAccountService {
 				throw new InvalidWorkHoursException(e.getKey() + ": open must be before close");
 			
 			if (isServiceUpdate)
-				update.set("service.$.worktime."+e.getKey(), e.getValue());
+				update.set("service.$.workHours."+e.getKey(), e.getValue());
 			
-			update.set("workTime."+e.getKey(), e.getValue());
+			update.set("workHours."+e.getKey(), e.getValue());
 		}
 
 		mongoTemplate.updateFirst(query, update, BusinessAccount.class);

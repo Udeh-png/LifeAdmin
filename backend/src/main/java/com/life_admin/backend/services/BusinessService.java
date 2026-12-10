@@ -81,7 +81,7 @@ public class BusinessService {
 				.stream()
 				.filter(s -> s.getId().equals(serviceId)).findFirst().orElseThrow(ServiceNotFoundException::new);
 		
-		Map<DayOfWeek, BusinessAccount.DayHours> workhours = service.getWorkTime() != null ? service.getWorkTime() : business.getWorkingTime();
+		Map<DayOfWeek, BusinessAccount.DayHours> workhours = service.getWorkHours() != null ? service.getWorkHours() : business.getWorkHours();
 		
 		LocalTime openTime = workhours.get(date.getDayOfWeek()).openTime();
 		LocalTime closeTime = workhours.get(date.getDayOfWeek()).closeTime();

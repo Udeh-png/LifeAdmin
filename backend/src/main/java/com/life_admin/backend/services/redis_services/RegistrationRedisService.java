@@ -5,6 +5,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.function.Function;
 
 @Service
 public class RegistrationRedisService {
@@ -15,8 +16,13 @@ public class RegistrationRedisService {
 		this.redis = redis;
 	}
 	
-	public void saveIfAbsent (String emailAddress, RegistrationRequest request) {
+	public void saveIfAbsent (String emailAddress, Object request) {
 		redis.opsForValue().setIfAbsent(key(emailAddress), request, TTL);
+	}
+	
+	@SuppressWarnings("unchecked")
+	public <R> R getData (String emailAddress) {
+		return (R) redis.opsForValue().get(key(emailAddress));
 	}
 	
 	@SuppressWarnings("BooleanMethodIsAlwaysInverted")

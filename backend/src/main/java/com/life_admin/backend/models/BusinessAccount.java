@@ -33,7 +33,9 @@ public class BusinessAccount {
 	@NonNull
 	private List<Service> services;
 	@NonNull
-	private Map<DayOfWeek, DayHours> workingTime;
+	private Map<DayOfWeek, DayHours> workHours;
+	@NonNull
+	private String urlSlug;
 	
 	private String description;
 	
@@ -42,7 +44,7 @@ public class BusinessAccount {
 	private boolean emailIsVerified;
 	private boolean isPublished;
 	
-	private Long bookingSequence;
+	private Long bookingSequence = 0L;
 	
 	@Data
 	@AllArgsConstructor
@@ -53,7 +55,7 @@ public class BusinessAccount {
 		
 		private Duration sessionDuration;
 		
-		private Map<DayOfWeek, DayHours> workTime;
+		private Map<DayOfWeek, DayHours> workHours;
 	}
 	
 	@Data

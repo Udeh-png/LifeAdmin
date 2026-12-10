@@ -18,7 +18,7 @@ public class BusinessResponse {
 	private String email;
 	private String category;
 	private BusinessAccount.Location location;
-	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workHours;
 	private List<BusinessAccount.Service> services;
 	
 	public BusinessResponse (BusinessAccount b) {
@@ -27,7 +27,7 @@ public class BusinessResponse {
 		this.name = b.getName();
 		this.category = b.getCategory();
 		this.location = b.getLocation();
-		this.workTime = b.getWorkingTime();
+		this.workHours = b.getWorkHours();
 		this.services = b.getServices();
 	}
 }

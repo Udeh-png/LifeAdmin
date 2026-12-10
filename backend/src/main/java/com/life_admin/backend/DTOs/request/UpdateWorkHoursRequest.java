@@ -13,7 +13,7 @@ import java.util.Map;
 public class UpdateWorkHoursRequest {
 	
 	@NotEmpty
-	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workHours;
 	
 	@OptionalString
 	private String serviceId;

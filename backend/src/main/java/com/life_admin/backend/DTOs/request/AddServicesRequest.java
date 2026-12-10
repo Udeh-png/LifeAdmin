@@ -24,5 +24,5 @@ public class AddServicesRequest {
 	@NotNull
 	private Long serviceDuration;
 	
-	private Map<DayOfWeek, BusinessAccount.DayHours> workTime;
+	private Map<DayOfWeek, BusinessAccount.DayHours> workHours;
 }

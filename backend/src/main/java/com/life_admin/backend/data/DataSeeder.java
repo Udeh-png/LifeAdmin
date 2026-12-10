@@ -119,7 +119,7 @@ class DataSeeder {
 		b.setPassword(encodedPassword);
 		b.setName(name);
 		b.setCategory(category);
-		b.setWorkingTime(hours);
+		b.setWorkHours(hours);
 		b.setServices(services);
 		b.setEmailIsVerified(true);
 		b.setPublished(true);

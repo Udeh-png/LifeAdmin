@@ -21,6 +21,5 @@ public class BackendApplication implements CommandLineRunner {
 	public void run(String... args) throws Exception {
 		String countryCode = CountryCodeResolver.toIsoCode("ghana");
 		String[] ids = TimeZone.getAvailableIDs(countryCode);
-		System.out.println(Arrays.toString(ids));
 	}
 }

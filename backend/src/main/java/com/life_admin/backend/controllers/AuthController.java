@@ -1,5 +1,6 @@
 package com.life_admin.backend.controllers;
 
+import com.life_admin.backend.DTOs.request.BusinessRegistrationRequest;
 import com.life_admin.backend.DTOs.request.LoginRequest;
 import com.life_admin.backend.DTOs.request.RegistrationRequest;
 import com.life_admin.backend.DTOs.response.LogInResponse;
@@ -32,9 +33,9 @@ public class AuthController {
 	@Autowired
 	AuthService authService;
 	
-	@PostMapping("/register")
-	ResponseEntity<?> register(@RequestBody RegistrationRequest regRequest) throws ResendException {
-		authService.register(regRequest);
+	@PostMapping("/register/business")
+	ResponseEntity<?> registerBusiness(@RequestBody BusinessRegistrationRequest regRequest) throws ResendException {
+		authService.registerBusiness(regRequest);
 		return ResponseEntity.ok().build();
 	}
 	

@@ -10,7 +10,7 @@ public class CountryCodeResolver {
 	static {
 		for (String iso : Locale.getISOCountries()) {
 			Locale locale = Locale.of("", iso);
-			// Maps English name -> ISO code (e.g., "nigeria" -> "NG")
+			
 			COUNTRY_TO_ISO.put(locale.getDisplayCountry(Locale.ENGLISH).toLowerCase(), iso);
 		}
 	}

@@ -1,5 +1,7 @@
 package com.life_admin.backend.services;
 
+import com.ibm.icu.util.TimeZone;
+import com.life_admin.backend.DTOs.request.BusinessRegistrationRequest;
 import com.life_admin.backend.DTOs.request.LoginRequest;
 import com.life_admin.backend.DTOs.request.RegistrationRequest;
 import com.life_admin.backend.enums.TokenRole;
@@ -13,6 +15,7 @@ import com.life_admin.backend.repositories.UserRepository;
 import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.redis_services.OtpRedisService;
 import com.life_admin.backend.services.redis_services.RegistrationRedisService;
+import com.life_admin.backend.utils.CountryCodeResolver;
 import com.resend.Resend;
 import com.resend.core.exception.ResendException;
 import io.jsonwebtoken.Claims;
@@ -24,6 +27,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Service()
@@ -52,7 +56,7 @@ public class AuthService {
 		this.otpRedisService = otpRedisService;
 	}
 	
-	public void register(RegistrationRequest regReq) throws ResendException {
+	public void registerBusiness(BusinessRegistrationRequest regReq) throws ResendException {
 		boolean emailExists = userRepo.existsByEmail(regReq.getEmail());
 		
 		if (emailExists)
@@ -84,17 +88,35 @@ public class AuthService {
 	}
 	
 	public void verifyOtp (String rawOtp, String emailAddress) {
-		if (!registrationRedisService.hasKey(emailAddress)) throw new RegistrationNotFoundException(emailAddress);
+		BusinessRegistrationRequest businessInfo = registrationRedisService.getData(emailAddress);
 		
-		String storedOtpHash= otpRedisService.getStoredOtpHash(emailAddress);
+		if (businessInfo == null) throw new RegistrationNotFoundException(emailAddress);
+		
+		String storedOtpHash = otpRedisService.getStoredOtpHash(emailAddress);
+		
 		otpService.verifyOtp(rawOtp, storedOtpHash, emailAddress);
+		
+		BusinessAccount businessAccount = new BusinessAccount(
+				businessInfo.getEmail(),
+				businessInfo.getPassword(),
+				businessInfo.getName(),
+				businessInfo.getCategory(),
+				businessInfo.getLocation(),
+				businessInfo.getServices(),
+				businessInfo.getWorkHours(),
+				businessInfo.getUrlSlug()
+		);
+		
+		String countryCode = CountryCodeResolver.toIsoCode(businessInfo.getLocation().getCountry());
+		String[] ids = TimeZone.getAvailableIDs(countryCode);
+		
+		if (ids.length == 1)
+			businessAccount.getLocation().setZoneId(ZoneId.of(ids[0]));
+		
+		businessRepo.insert(businessAccount);
 		
 		otpRedisService.deleteKey(emailAddress);
 		registrationRedisService.deleteKey(emailAddress);
-	}
-	
-	public void registerBusiness() {
-	
 	}
 	
 	public String refreshAccessToken(String refreshToken) {
