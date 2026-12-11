@@ -3,7 +3,6 @@ package com.life_admin.backend.services;
 import com.ibm.icu.util.TimeZone;
 import com.life_admin.backend.DTOs.request.BusinessRegistrationRequest;
 import com.life_admin.backend.DTOs.request.LoginRequest;
-import com.life_admin.backend.DTOs.request.RegistrationRequest;
 import com.life_admin.backend.enums.TokenRole;
 import com.life_admin.backend.exceptions.EmailAlreadyExistsException;
 import com.life_admin.backend.exceptions.InvalidTokenTypeException;
@@ -19,16 +18,22 @@ import com.life_admin.backend.utils.CountryCodeResolver;
 import com.resend.Resend;
 import com.resend.core.exception.ResendException;
 import io.jsonwebtoken.Claims;
-import org.springframework.data.redis.core.RedisTemplate;
+import jakarta.annotation.PostConstruct;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.ZoneId;
-import java.util.UUID;
+import java.util.Collections;
+import java.util.Map;
 
 @Service()
 public class AuthService {
@@ -41,11 +46,12 @@ public class AuthService {
 	private final RegistrationRedisService registrationRedisService;
 	private final OtpService otpService;
 	private final OtpRedisService otpRedisService;
+	private final MultizoneDatasetService multizoneService;
 	
 	public AuthService(JwtService jwtService, AuthenticationManager authManager,
 	                   UserRepository userRepo, BusinessAccountRepo businessRepo, BCryptPasswordEncoder encoder,
 	                   RegistrationRedisService registrationRedisService, OtpService otpService,
-	                   OtpRedisService otpRedisService) {
+	                   OtpRedisService otpRedisService, MultizoneDatasetService multizoneService) {
 		this.jwtService = jwtService;
 		this.authManager = authManager;
 		this.userRepo = userRepo;
@@ -54,6 +60,7 @@ public class AuthService {
 		this.registrationRedisService = registrationRedisService;
 		this.otpService = otpService;
 		this.otpRedisService = otpRedisService;
+		this.multizoneService = multizoneService;
 	}
 	
 	public void registerBusiness(BusinessRegistrationRequest regReq) throws ResendException {
@@ -112,10 +119,14 @@ public class AuthService {
 		
 		if (ids.length == 1)
 			businessAccount.getLocation().setZoneId(ZoneId.of(ids[0]));
-		
+		else if (ids.length > 1) {
+			String key = businessInfo.getLocation().getCountry().toLowerCase() + ":" + businessInfo.getLocation().getState().toLowerCase();
+			businessAccount.getLocation().setZoneId(ZoneId.of(multizoneService.getTimezoneMap().get(key)));
+		}
 		businessRepo.insert(businessAccount);
 		
 		otpRedisService.deleteKey(emailAddress);
+		otpService.deleteKeys(emailAddress);
 		registrationRedisService.deleteKey(emailAddress);
 	}
 	

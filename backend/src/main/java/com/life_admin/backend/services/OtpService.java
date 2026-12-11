@@ -6,7 +6,10 @@ import com.life_admin.backend.exceptions.TooManyOtpRequestsException;
 import com.life_admin.backend.exceptions.TooManyVerificationAttemptsException;
 import com.resend.core.exception.ResendException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -124,5 +127,20 @@ public class OtpService {
 			redis.opsForValue().set(attemptsBlockKey, 1,Duration.ofMinutes(ATTEMPTS_BLOCK_TTL));
 		
 		throw new OtpMissMatchException();
+	}
+	
+	public void deleteKeys (String emailAddress) {
+		redis.executePipelined(new SessionCallback<Object>() {
+			@SuppressWarnings({"unchecked", "NullableProblems"})
+			@Override
+			public <K, V> Object execute(RedisOperations<K, V> operations) throws DataAccessException {
+				operations.delete((K) ("otp:requests:" + emailAddress));
+				operations.delete((K) ("otp:cooldown:" + emailAddress));
+				operations.delete((K) ("otp:request:block" + emailAddress));
+				operations.delete((K) ("otp:attempts:count:" + emailAddress));
+				operations.delete((K) ("otp:attempts:block" + emailAddress));
+				return null;
+			}
+		});
 	}
 }
