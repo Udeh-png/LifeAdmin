@@ -1,7 +1,10 @@
 package com.life_admin.backend.models;
 
+import com.life_admin.backend.enums.ExtraInfoType;
 import com.life_admin.backend.exceptions.InvalidWorkHoursException;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
@@ -29,10 +32,13 @@ public class BusinessAccount {
 	@NonNull
 	private String category;
 	@NonNull
+	@Valid
 	private Location location;
 	@NonNull
+	@Valid
 	private List<Service> services;
 	@NonNull
+	@Valid
 	private Map<DayOfWeek, DayHours> workHours;
 	@NonNull
 	private String urlSlug;
@@ -51,11 +57,24 @@ public class BusinessAccount {
 	@NoArgsConstructor
 	public static class Service {
 		private String id;
+		@NonNull
 		private String name;
-		
+		@NonNull
 		private Duration sessionDuration;
 		
+		private List<ExtraInfo> extraInfo;
+		
 		private Map<DayOfWeek, DayHours> workHours;
+	}
+	
+	@Data
+	@NoArgsConstructor
+	@AllArgsConstructor
+	public static class ExtraInfo {
+		private String id;
+		private ExtraInfoType type;
+		private String label;
+		private Boolean required;
 	}
 	
 	@Data
@@ -101,6 +120,6 @@ public class BusinessAccount {
 	}
 	
 	public ZoneId zone() {
-		return location.getZoneId();
+		return this.location.getZoneId();
 	}
 }

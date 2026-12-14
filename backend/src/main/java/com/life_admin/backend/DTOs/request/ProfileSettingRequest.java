@@ -1,5 +1,6 @@
 package com.life_admin.backend.DTOs.request;
 
+import com.life_admin.backend.models.BusinessAccount;
 import com.life_admin.backend.utils.OptionalString;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -11,8 +12,8 @@ public class ProfileSettingRequest {
 	private String name;
 	@OptionalString
 	private String category;
-	@OptionalString
-	private String location;
+	
+	private BusinessAccount.Location location;
 	
 	@Email()
 	private String email;

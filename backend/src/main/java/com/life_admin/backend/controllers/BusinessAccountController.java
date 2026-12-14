@@ -1,9 +1,6 @@
 package com.life_admin.backend.controllers;
 
-import com.life_admin.backend.DTOs.request.AddServicesRequest;
-import com.life_admin.backend.DTOs.request.ProfileSettingRequest;
-import com.life_admin.backend.DTOs.request.UpdateWorkHoursRequest;
-import com.life_admin.backend.DTOs.request.UpdateServiceRequest;
+import com.life_admin.backend.DTOs.request.*;
 import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.BusinessAccountService;
 import jakarta.validation.Valid;
@@ -42,10 +39,18 @@ public class BusinessAccountController {
 		return ResponseEntity.noContent().build();
 	}
 	
-	@PutMapping("/my-business/hours")
+	@PutMapping("/hours")
 	ResponseEntity<?> updateHours(@RequestBody @Valid UpdateWorkHoursRequest req,
 	                              @AuthenticationPrincipal MyUserDetails userDetails) {
 		businessAccountService.updateWorkHours(userDetails, req);
+		return ResponseEntity.noContent().build();
+	}
+	
+	@PostMapping("/extra-info")
+	ResponseEntity<?> addExtraInfo (@RequestBody @Valid AddExtraInfoRequest req,
+	                                @AuthenticationPrincipal MyUserDetails userDetails) {
+		businessAccountService.addExtraQuestion(req, userDetails);
+		
 		return ResponseEntity.noContent().build();
 	}
 }

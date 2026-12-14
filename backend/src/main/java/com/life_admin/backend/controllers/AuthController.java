@@ -12,6 +12,7 @@ import com.life_admin.backend.services.AuthService;
 import com.resend.core.exception.ResendException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -34,7 +35,7 @@ public class AuthController {
 	AuthService authService;
 	
 	@PostMapping("/register/business")
-	ResponseEntity<?> registerBusiness(@RequestBody BusinessRegistrationRequest regRequest) throws ResendException {
+	ResponseEntity<?> registerBusiness(@RequestBody @Valid BusinessRegistrationRequest regRequest) throws ResendException {
 		authService.registerBusiness(regRequest);
 		return ResponseEntity.ok().build();
 	}

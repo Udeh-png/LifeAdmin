@@ -1,13 +1,11 @@
 package com.life_admin.backend.services;
 
-import com.life_admin.backend.DTOs.request.AddServicesRequest;
-import com.life_admin.backend.DTOs.request.ProfileSettingRequest;
-import com.life_admin.backend.DTOs.request.UpdateServiceRequest;
-import com.life_admin.backend.DTOs.request.UpdateWorkHoursRequest;
+import com.life_admin.backend.DTOs.request.*;
 import com.life_admin.backend.exceptions.*;
 import com.life_admin.backend.models.BusinessAccount;
 import com.life_admin.backend.repositories.BusinessAccountRepo;
 import com.life_admin.backend.security.MyUserDetails;
+import com.mongodb.client.result.UpdateResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -32,7 +30,15 @@ public class BusinessAccountService {
 	public void addService(AddServicesRequest serviceReq, MyUserDetails userDetails) {
 		BusinessAccount business = businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
 		
-		boolean existsByName = business.getServices().stream().anyMatch(s -> s.getName().equals(serviceReq.getServiceName()));
+		boolean existsByName = mongoTemplate.exists(
+				Query.query(
+						Criteria.where("id")
+								.is(business.getId())
+								.and("services")
+								.elemMatch(Criteria.where("name").is(serviceReq.getServiceName()))
+				), BusinessAccount.class
+		);
+		
 		if (existsByName)
 			throw new ServiceNameAlreadyExistsException("Can't have services with the same name");
 		
@@ -75,7 +81,7 @@ public class BusinessAccountService {
 			update.set("category", req.getCategory().trim());
 		
 		if (req.getLocation() != null)
-			update.set("location", req.getLocation().trim());
+			update.set("location", req.getLocation());
 		
 		if (req.getEmail() != null) {
 			update.set("email", req.getEmail().trim());
@@ -151,5 +157,29 @@ public class BusinessAccountService {
 		}
 
 		mongoTemplate.updateFirst(query, update, BusinessAccount.class);
+	}
+	
+	public void addExtraQuestion (AddExtraInfoRequest request, MyUserDetails userDetails) {
+		BusinessAccount business = businessRepo.findById(userDetails.getId()).orElseThrow(BusinessNotFoundException::new);
+		
+		Query query = Query.query(
+				Criteria.where("_id").is(business.getId())
+						.and("services.id").is(request.getServiceId())
+										.and("extraInfo.id").ne(request.getId())
+						);
+		
+		BusinessAccount.ExtraInfo extraInfo = new BusinessAccount.ExtraInfo(
+				request.getId(),
+				request.getType(),
+				request.getLabel(),
+				request.getRequired()
+		);
+		
+		Update update = new Update().addToSet("services.$.extraInfo").value(extraInfo);
+		
+		UpdateResult result = mongoTemplate.upsert(query, update, BusinessAccount.class);
+		
+		if (result.getMatchedCount() == 0)
+			throw new InvalidServiceException("Duplicate \"Extra Info\" id: " + request.getId());
 	}
 }
