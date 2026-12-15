@@ -8,6 +8,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -37,8 +38,10 @@ public class Booking {
 	private Instant appointmentEndTime;
 	@NonNull
 	private BookingStatus status;
-	
+	@NonNull
 	private UserInfo userInfo;
+	
+	private Map<String, Object> extraInfo;
 	
 	@NonNull
 	private Instant createdAt;

@@ -35,15 +35,14 @@ public class BookingTools {
 			@McpToolParam(description = "Business id from search_businesses") String businessId,
 			@McpToolParam(description = "Service id from search_businesses") String serviceId,
 			@McpToolParam(description = "Start time, ISO-8601 without an offset, e.g. 2026-11-20T09:00")
-			LocalDateTime startTime,
-			@McpToolParam(description = "Duration in minutes, required for range services", required = false) Long minutes) {
+			LocalDateTime startTime) {
 		
 		MyUserDetails user = (MyUserDetails) Objects.requireNonNull(SecurityContextHolder.getContext()
 				.getAuthentication()).getPrincipal();
 		
 		if (user == null) return null;
 		
-		return bookingService.prepareBooking(businessId, serviceId, minutes, startTime, user);
+		return bookingService.prepareBooking(businessId, serviceId, startTime, user);
 	}
 	
 	

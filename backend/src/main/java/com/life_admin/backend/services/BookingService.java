@@ -24,6 +24,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -40,6 +41,8 @@ public class BookingService {
 	private final BookingInFlightRedisService bookingInFlightRedisService;
 	private final BookingEmailService emailService;
 	
+	private final int MAX_CREATE_BOOKING_RETRY_ATTEMPTS = 3;
+	
 	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, BookingEmailService emailService) {
 		this.bookingRepo = bookingRepo;
 		this.businessRepo = businessRepo;
@@ -50,8 +53,7 @@ public class BookingService {
 		this.emailService = emailService;
 	}
 	
-	public ResolvedBookingRequest resolveBookingRequest(String businessId, String serviceId,
-	                                                    Long duration, LocalDateTime requestedStartTime,
+	public ResolvedBookingRequest resolveBookingRequest(String businessId, String serviceId, LocalDateTime requestedStartTime,
 	                                                    String userId, ZoneId userZoneId) {
 		BusinessAccount businessAccount = businessRepo.findById(
 				businessId
@@ -64,11 +66,7 @@ public class BookingService {
 				).findFirst()
 				.orElseThrow(ServiceNotFoundException::new);
 		
-		if (duration != service.getSessionDuration().toMinutes())
-			throw new CannotBookException("This service is fixed at "
-					+ service.getSessionDuration().toMinutes() + " mins");
-		
-		Duration requestedDuration = Duration.ofMinutes(duration);
+		Duration requestedDuration = Duration.ofMinutes(service.getSessionDuration().toMinutes());
 		
 		LocalDateTime requestedEndTime = requestedStartTime
 				.plusSeconds(
@@ -96,22 +94,26 @@ public class BookingService {
 		bookingInFlightRedisService.acquire(user.getId());
 		// to prevent one user sending another booking request while one is in progress
 		
-		ResolvedBookingRequest resolvedRequest = resolveBookingRequest(
-				request.getBusinessId(),
-				request.getServiceId(),
-				request.getAppointmentDuration(),
-				request.getAppointmentStartTime(),
-				user.getId(),
-				user.getZoneId()
-		);
+		ResolvedBookingRequest resolvedRequest;
+		try {
+			resolvedRequest = resolveBookingRequest(
+					request.getBusinessId(),
+					request.getServiceId(),
+					request.getAppointmentStartTime(),
+					user.getId(),
+					user.getZoneId()
+			);
+		} catch (Exception e) {
+			bookingInFlightRedisService.release(user.getId());
+			throw e;
+		}
 		
 		int attempts = 0;
-		int MAX_RETRY_ATTEMPTS = 3;
 		
 		for (; ; ) {
 			attempts++;
 			try {
-				return template.execute(status->
+				return template.execute(status ->
 						{
 							try {
 								return createBookingTransactional(
@@ -119,7 +121,8 @@ public class BookingService {
 										user,
 										resolvedRequest.getBusiness(),
 										request.getAppointmentStartTime(),
-										resolvedRequest.getRequestedEndTime()
+										resolvedRequest.getRequestedEndTime(),
+										request.getExtraInfo()
 								);
 							} catch (ResendException e) {
 								throw new RuntimeException(e);
@@ -130,7 +133,7 @@ public class BookingService {
 				if (!isTransient(e))
 					throw e;
 				
-				if (attempts >= MAX_RETRY_ATTEMPTS)
+				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
 					throw new CannotBookException("Cannot book this appointment at the moment, try again later");
 				
 				pauseThreadAndRetry();
@@ -144,21 +147,25 @@ public class BookingService {
 		bookingInFlightRedisService.acquire(user.getId());
 		// to prevent one user sending another booking request while one is in progress
 		
-		CreateBookingRequest request = pendingBookingRedisService.claim(user.getId(), pendingId);
+		ResolvedBookingRequest resolvedRequest;
+		CreateBookingRequest request;
 		
-		assert request != null;
-		
-		ResolvedBookingRequest resolvedRequest = resolveBookingRequest(
-				request.getBusinessId(),
-				request.getServiceId(),
-				request.getAppointmentDuration(),
-				request.getAppointmentStartTime(),
-				user.getId(),
-				request.getUserZoneId()
-		);
+		try {
+			request = pendingBookingRedisService.claim(user.getId(), pendingId);
+			
+			resolvedRequest = resolveBookingRequest(
+					request.getBusinessId(),
+					request.getServiceId(),
+					request.getAppointmentStartTime(),
+					user.getId(),
+					request.getUserZoneId()
+			);
+		} catch (Exception e) {
+			bookingInFlightRedisService.release(user.getId());
+			throw e;
+		}
 		
 		int attempts = 0;
-		int MAX_RETRY_ATTEMPTS = 3;
 		
 		for (; ; ) {
 			attempts++;
@@ -171,7 +178,8 @@ public class BookingService {
 										user,
 										resolvedRequest.getBusiness(),
 										request.getAppointmentStartTime(),
-										resolvedRequest.getRequestedEndTime()
+										resolvedRequest.getRequestedEndTime(),
+										request.getExtraInfo()
 								);
 							} catch (ResendException e) {
 								throw new RuntimeException(e);
@@ -182,7 +190,7 @@ public class BookingService {
 				if (!isTransient(e))
 					throw e;
 				
-				if (attempts >= MAX_RETRY_ATTEMPTS)
+				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
 					throw new CannotBookException("");
 				
 				pauseThreadAndRetry();
@@ -193,12 +201,11 @@ public class BookingService {
 	}
 	
 	public PrepareBookingResponse prepareBooking(String businessId, String serviceId,
-	                                             Long duration, LocalDateTime requestedStartTime,
+	                                             LocalDateTime requestedStartTime,
 	                                             MyUserDetails user) {
 		ResolvedBookingRequest resolvedRequest = resolveBookingRequest(
 				businessId,
 				serviceId,
-				duration,
 				requestedStartTime,
 				user.getId(),
 				user.getZoneId()
@@ -225,8 +232,7 @@ public class BookingService {
 				businessId,
 				serviceId,
 				requestedStartTime,
-				user.getZoneId(),
-				duration
+				user.getZoneId()
 		), user.getId());
 		
 		return new PrepareBookingResponse(
@@ -244,7 +250,7 @@ public class BookingService {
 	
 	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, MyUserDetails user,
 	                                                         BusinessAccount businessAccount, LocalDateTime requestedStartTime,
-	                                                         LocalDateTime requestedEndTime) throws ResendException {
+	                                                         LocalDateTime requestedEndTime, Map<String, String> extraInfoAns) throws ResendException {
 		mongoTemplate.updateFirst(
 				Query.query(Criteria.where("_id").is(businessAccount.getId())),
 				new Update().inc("bookingSequence", 1),
@@ -266,6 +272,15 @@ public class BookingService {
 		Instant startInstant = requestedStartTime.atZone(user.getZoneId()).toInstant();
 		Instant endInstant = requestedEndTime.atZone(user.getZoneId()).toInstant();
 		
+		Booking.UserInfo bookingUserInfo = new Booking.UserInfo(
+				user.getUsername(),
+				user.getPhoneNumber(),
+				user.getEmail()
+		);
+		
+		List<String> ids = service.getExtraInfo().stream().map(BusinessAccount.ExtraInfo::getId).toList();
+		Instant now = Instant.now();
+		
 		Booking booking = (new Booking(
 				user.getId(),
 				businessAccount.getId(),
@@ -275,15 +290,30 @@ public class BookingService {
 				startInstant,
 				endInstant,
 				BookingStatus.CONFIRMED,
-				Instant.now(),
-				Instant.now()
+				bookingUserInfo,
+				now,
+				now
 		));
 		
-		booking.setUserInfo(new Booking.UserInfo(
-				user.getUsername(),
-				user.getPhoneNumber(),
-				user.getEmail()
-		));
+		Map<String, Object> resolvedAns = new HashMap<>();
+		
+		for (BusinessAccount.ExtraInfo info : service.getExtraInfo()) {
+			Object resolved = resolveExtraInfo(info, extraInfoAns.get(info.getId()));
+			
+			if (resolved != null)
+				resolvedAns.put(
+						info.getId(),
+						resolved
+				);
+		}
+		
+		for (String key : extraInfoAns.keySet()) {
+			if (!ids.contains(key))
+				throw new InvalidAnswerException("Unknown field: " + key);
+		}
+		
+		booking.setExtraInfo(resolvedAns);
+		
 		bookingRepo.save(booking);
 		
 		emailService.sendEmail(
@@ -307,6 +337,31 @@ public class BookingService {
 		);
 		
 		return new CreateBookingResponse(booking, businessAccount.zone());
+	}
+	
+	private Object resolveExtraInfo(BusinessAccount.ExtraInfo info, String raw) {
+		if (info.getRequired() && raw == null)
+			throw new InvalidAnswerException("\"" + info.getLabel() + "\" field is required");
+		
+		if (raw == null)
+			return null;
+		
+		return switch (info.getType()) {
+			case TEXT -> raw;
+			case YES_NO -> {
+				if (!raw.equalsIgnoreCase("true") && !raw.equalsIgnoreCase("false")) {
+					throw new InvalidAnswerException(info.getLabel() + " must be true or false");
+				}
+				yield Boolean.valueOf(raw);
+			}
+			case NUMBER -> {
+				try {
+					yield new BigDecimal(raw);
+				} catch (NumberFormatException e) {
+					throw new InvalidAnswerException(info.getLabel() + " must be a whole number");
+				}
+			}
+		};
 	}
 	
 	public void checkWithinOpeningHours(BusinessAccount business, BusinessAccount.Service service,
@@ -429,10 +484,14 @@ public class BookingService {
 		return bookingsToBookingResponses(bookings);
 	}
 	
-	private List<BookingResponse> bookingsToBookingResponses (List<Booking> bookings) {
+	private List<BookingResponse> bookingsToBookingResponses(List<Booking> bookings) {
 		Set<String> ids = bookings.stream().map(Booking::getBusinessId).collect(Collectors.toSet());
 		
-		Map<String, ZoneId> zoneIdMap = businessRepo.findAllById(ids).stream().collect(Collectors.toMap(BusinessAccount::getId, BusinessAccount::zone));
+		Map<String, ZoneId> zoneIdMap = businessRepo.findAllById(ids)
+				.stream()
+				.collect(
+						Collectors.toMap(BusinessAccount::getId, BusinessAccount::zone)
+				);
 		
 		List<BookingResponse> bookingResponses = new ArrayList<>();
 		

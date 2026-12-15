@@ -37,6 +37,11 @@ public class ExceptionHandlers {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Bad credentials"));
 	}
 	
+	@ExceptionHandler(InvalidAnswerException.class)
+	public ResponseEntity<?> InvalidAnswerExceptionHandler(InvalidAnswerException iax) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", iax.getMessage()));
+	}
+	
 	@ExceptionHandler(TokenNotFoundException.class)
 	public ResponseEntity<?> tokenNotFoundExceptionHandler(TokenNotFoundException tnf) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", tnf.getMessage()));

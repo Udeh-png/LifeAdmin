@@ -1,7 +1,7 @@
 package com.life_admin.backend.enums;
 
 public enum ExtraInfoType {
-	STRING,
+	TEXT,
 	YES_NO,
-	FLOAT
+	NUMBER
 }
