@@ -13,9 +13,11 @@ import com.life_admin.backend.repositories.BusinessAccountRepo;
 import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.redis_services.BookingInFlightRedisService;
 import com.life_admin.backend.services.redis_services.PendingBookingRedisService;
+import com.life_admin.backend.utils.BookingConfirmedEvent;
 import com.life_admin.backend.utils.ResolvedBookingRequest;
 import com.mongodb.MongoException;
 import com.resend.core.exception.ResendException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -26,7 +28,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.*;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -39,18 +40,18 @@ public class BookingService {
 	private final TransactionTemplate template;
 	private final PendingBookingRedisService pendingBookingRedisService;
 	private final BookingInFlightRedisService bookingInFlightRedisService;
-	private final BookingEmailService emailService;
+	private final ApplicationEventPublisher publisher;
 	
 	private final int MAX_CREATE_BOOKING_RETRY_ATTEMPTS = 3;
 	
-	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, BookingEmailService emailService) {
+	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, ApplicationEventPublisher publisher) {
 		this.bookingRepo = bookingRepo;
 		this.businessRepo = businessRepo;
 		this.mongoTemplate = mongoTemplate;
 		this.template = template;
 		this.pendingBookingRedisService = pendingBookingRedisService;
 		this.bookingInFlightRedisService = bookingInFlightRedisService;
-		this.emailService = emailService;
+		this.publisher = publisher;
 	}
 	
 	public ResolvedBookingRequest resolveBookingRequest(String businessId, String serviceId, LocalDateTime requestedStartTime,
@@ -316,25 +317,7 @@ public class BookingService {
 		
 		bookingRepo.save(booking);
 		
-		emailService.sendEmail(
-				user.getEmail(),
-				null,
-				businessAccount.getName(),
-				"Booking Confirmation",
-				user.getUsername(),
-				service.getName(),
-				startInstant.atZone(businessAccount.zone()).toLocalDateTime()
-		);
-		
-		emailService.sendEmail(
-				user.getEmail(),
-				startInstant.minus(24, ChronoUnit.HOURS),
-				businessAccount.getName(),
-				"Appointment Reminder",
-				user.getUsername(),
-				service.getName(),
-				startInstant.atZone(businessAccount.zone()).toLocalDateTime()
-		);
+		publisher.publishEvent(new BookingConfirmedEvent(booking.getId()));
 		
 		return new CreateBookingResponse(booking, businessAccount.zone());
 	}
@@ -466,9 +449,16 @@ public class BookingService {
 		if (status != null)
 			criteriaList.add(Criteria.where("status").is(status));
 		
-		timeRangeHelper(criteriaList, toInstant(createdAtFrom, user.getZoneId()), toInstant(createdAtTo, user.getZoneId()), "createdAt");
+		timeRangeHelper(
+				criteriaList,
+				toInstant(createdAtFrom, user.getZoneId()),
+				toInstant(createdAtTo, user.getZoneId()),
+				"createdAt");
 		
-		timeRangeHelper(criteriaList, toInstant(startTimeFrom, user.getZoneId()), toInstant(startTimeTo, user.getZoneId()), "appointmentStartTime");
+		timeRangeHelper(criteriaList,
+				toInstant(startTimeFrom, user.getZoneId()),
+				toInstant(startTimeTo, user.getZoneId()),
+				"appointmentStartTime");
 		
 		if (criteriaList.isEmpty()) {
 			List<Booking> bookings = bookingRepo.findAll();

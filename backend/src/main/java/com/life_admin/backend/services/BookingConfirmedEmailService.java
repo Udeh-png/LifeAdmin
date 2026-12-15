@@ -1,59 +1,48 @@
 package com.life_admin.backend.services;
 
-import com.life_admin.backend.DTOs.response.BookingResponse;
+import com.life_admin.backend.utils.BookingNotification;
 import com.resend.Resend;
 import com.resend.core.exception.ResendException;
 import com.resend.services.emails.model.CreateEmailOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 @Service
-public class BookingEmailService {
+public class BookingConfirmedEmailService {
 	@Autowired
 	private Resend resend;
 	
 	@Value("${resend.from.email}")
 	private String fromEmail;
 	
-	@Async
-	public void sendEmail(String toEmail, Instant schedule, String businessName, String header, String username, String serviceName, LocalDateTime startTime) throws ResendException {
+	public void sendEmail(BookingNotification notification) throws ResendException {
 		CreateEmailOptions params = CreateEmailOptions.builder()
 				.from("Savis <" + fromEmail + ">")
 				.to("udehchisom001@gmail.com")
-				.subject(header)
-				.scheduledAt(schedule != null ? schedule.toString() : null)
-				.html(buildHtml(
-						businessName,
-						header,
-						username,
-						serviceName,
-						startTime,
-						"Around",
-						"No Url gng"
-				))
+				.subject("Booking Confirmation")
+				.html(buildHtml(notification))
 				.build();
 		
 		resend.emails().send(params);
 	}
 	
-	private String buildHtml(
-			String businessName,
-			String header,
-			String clientName,
-			String serviceName,
-			LocalDateTime dateTime,
-			String location,
-			String manageUrl
-	) {
+	private String buildHtml(BookingNotification notification) {
+		
+		final DateTimeFormatter FMT =
+				DateTimeFormatter.ofPattern("EEE, dd MMM yyyy 'at' h:mm a", Locale.ENGLISH);
+		
+		String startTime = FMT.withZone(notification.businessZone()).format(notification.startTime());
+		
+		String location = notification.location().getAddress();
+		
 		return """
 				<div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #111;">
 				    <p style="font-size: 13px; color: #666; margin: 0 0 8px 0;">%s</p>
-				    <h2 style="margin: 0 0 16px 0;">%s</h2>
+				    <h2 style="margin: 0 0 16px 0;">Booking Confirmation</h2>
 				    <p style="line-height: 1.5; margin: 0 0 20px 0;">
 				        Hi %s, just a reminder about your upcoming appointment:
 				    </p>
@@ -70,13 +59,12 @@ public class BookingEmailService {
 				    </p>
 				</div>
 				""".formatted(
-				businessName,
-				header,
-				clientName,
-				serviceName,
-				dateTime,
+				notification.businessName(),
+				notification.username(),
+				notification.serviceName(),
+				startTime,
 				location,
-				manageUrl
+				"manage Url"
 		);
 		
 	}
