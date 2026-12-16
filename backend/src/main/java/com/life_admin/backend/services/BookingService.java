@@ -131,7 +131,7 @@ public class BookingService {
 						}
 				);
 			} catch (DataAccessException e) {
-				if (!isTransient(e))
+				if (isNotTransient(e))
 					throw e;
 				
 				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
@@ -188,7 +188,7 @@ public class BookingService {
 						}
 				);
 			} catch (DataAccessException e) {
-				if (!isTransient(e))
+				if (isNotTransient(e))
 					throw e;
 				
 				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
@@ -202,8 +202,7 @@ public class BookingService {
 	}
 	
 	public PrepareBookingResponse prepareBooking(String businessId, String serviceId,
-	                                             LocalDateTime requestedStartTime,
-	                                             MyUserDetails user) {
+	                                             LocalDateTime requestedStartTime, MyUserDetails user) {
 		ResolvedBookingRequest resolvedRequest = resolveBookingRequest(
 				businessId,
 				serviceId,
@@ -387,14 +386,13 @@ public class BookingService {
 		}
 	}
 	
-	@SuppressWarnings("BooleanMethodIsAlwaysInverted")
-	private boolean isTransient(Throwable t) {
+	private boolean isNotTransient(Throwable t) {
 		for (; t != null; t = t.getCause()) {
 			if (t instanceof MongoException me && me.hasErrorLabel("TransientTransactionError"))
-				return true;
+				return false;
 		}
 		
-		return false;
+		return true;
 	}
 	
 	public void cancelBooking(String id, MyUserDetails user) {
