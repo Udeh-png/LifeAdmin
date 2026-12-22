@@ -42,8 +42,6 @@ public class BookingService {
 	private final BookingInFlightRedisService bookingInFlightRedisService;
 	private final ApplicationEventPublisher publisher;
 	
-	private final int MAX_CREATE_BOOKING_RETRY_ATTEMPTS = 3;
-	
 	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, ApplicationEventPublisher publisher) {
 		this.bookingRepo = bookingRepo;
 		this.businessRepo = businessRepo;
@@ -86,9 +84,50 @@ public class BookingService {
 		if (mongoTemplate.exists(query, Booking.class))
 			throw new ScheduleConflict("You already have an appointment scheduled during this time");
 		
-		checkWithinOpeningHours(businessAccount, service, requestedStartTime, requestedEndTime, userZoneId);
+		checkWithinOpeningHours(businessAccount, service, requestedStartTime, requestedEndTime);
 		
 		return new ResolvedBookingRequest(businessAccount, service, requestedEndTime);
+	}
+	
+	public CreateBookingResponse bookingRetryLoop(BusinessAccount.Service service, String userId, String fullName,
+	                                              String emailAddress, String mobileNumber, BusinessAccount business,
+	                                              Map<String, String> extraInfo, LocalDateTime startTime, LocalDateTime endTime) {
+		int attempts = 0;
+		for (; ; ) {
+			attempts++;
+			try {
+				return template.execute(status ->
+						{
+							try {
+								return createBookingTransactional(
+										service,
+										userId,
+										fullName,
+										mobileNumber,
+										emailAddress,
+										business,
+										startTime,
+										endTime,
+										extraInfo
+								);
+							} catch (ResendException e) {
+								throw new RuntimeException(e);
+							}
+						}
+				);
+			} catch (DataAccessException e) {
+				if (isNotTransient(e))
+					throw e;
+				
+				int MAX_CREATE_BOOKING_RETRY_ATTEMPTS = 3;
+				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
+					throw new CannotBookException("Cannot book this appointment at the moment, try again later");
+				
+				pauseThreadAndRetry();
+			} finally {
+				bookingInFlightRedisService.release(userId);
+			}
+		}
 	}
 	
 	public CreateBookingResponse createBooking(CreateBookingRequest request, MyUserDetails user) {
@@ -109,96 +148,51 @@ public class BookingService {
 			throw e;
 		}
 		
-		int attempts = 0;
+		return bookingRetryLoop(
+				resolvedRequest.getService(),
+				user.getId(),
+				user.getUsername(),
+				user.getEmail(),
+				user.getPhoneNumber(),
+				resolvedRequest.getBusiness(),
+				request.getExtraInfo(),
+				request.getAppointmentStartTime(),
+				resolvedRequest.getRequestedEndTime()
+		);
+	}
+	
+	public CreateBookingResponse createGuestBooking(CreateBookingRequest request) {
+		BusinessAccount business = businessRepo.findById(request.getBusinessId()).orElseThrow(BusinessNotFoundException::new);
 		
-		for (; ; ) {
-			attempts++;
-			try {
-				return template.execute(status ->
-						{
-							try {
-								return createBookingTransactional(
-										resolvedRequest.getService(),
-										user,
-										resolvedRequest.getBusiness(),
-										request.getAppointmentStartTime(),
-										resolvedRequest.getRequestedEndTime(),
-										request.getExtraInfo()
-								);
-							} catch (ResendException e) {
-								throw new RuntimeException(e);
-							}
-						}
-				);
-			} catch (DataAccessException e) {
-				if (isNotTransient(e))
-					throw e;
-				
-				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
-					throw new CannotBookException("Cannot book this appointment at the moment, try again later");
-				
-				pauseThreadAndRetry();
-			} finally {
-				bookingInFlightRedisService.release(user.getId());
-			}
-		}
+		BusinessAccount.Service service = business.getServices()
+				.stream()
+				.filter(
+						s -> s.getId().equals(request.getServiceId())
+				).findFirst()
+				.orElseThrow(ServiceNotFoundException::new);
+		
+		LocalDateTime startTime = request.getAppointmentStartTime();
+		LocalDateTime endTime = startTime.plus(service.getSessionDuration());
+		
+		checkWithinOpeningHours(business, service, startTime, endTime);
+		
+		return bookingRetryLoop(
+				service,
+				null,
+				request.getFullName(),
+				request.getEmailAddress(),
+				request.getMobileNumber(),
+				business,
+				request.getExtraInfo(),
+				startTime,
+				endTime
+		);
 	}
 	
 	public CreateBookingResponse confirmBooking(String pendingId, MyUserDetails user) {
-		bookingInFlightRedisService.acquire(user.getId());
-		// to prevent one user sending another booking request while one is in progress
+		CreateBookingRequest request = pendingBookingRedisService.claim(user.getId(), pendingId);
 		
-		ResolvedBookingRequest resolvedRequest;
-		CreateBookingRequest request;
-		
-		try {
-			request = pendingBookingRedisService.claim(user.getId(), pendingId);
-			
-			resolvedRequest = resolveBookingRequest(
-					request.getBusinessId(),
-					request.getServiceId(),
-					request.getAppointmentStartTime(),
-					user.getId(),
-					request.getUserZoneId()
-			);
-		} catch (Exception e) {
-			bookingInFlightRedisService.release(user.getId());
-			throw e;
-		}
-		
-		int attempts = 0;
-		
-		for (; ; ) {
-			attempts++;
-			try {
-				return template.execute(status ->
-						{
-							try {
-								return createBookingTransactional(
-										resolvedRequest.getService(),
-										user,
-										resolvedRequest.getBusiness(),
-										request.getAppointmentStartTime(),
-										resolvedRequest.getRequestedEndTime(),
-										request.getExtraInfo()
-								);
-							} catch (ResendException e) {
-								throw new RuntimeException(e);
-							}
-						}
-				);
-			} catch (DataAccessException e) {
-				if (isNotTransient(e))
-					throw e;
-				
-				if (attempts >= MAX_CREATE_BOOKING_RETRY_ATTEMPTS)
-					throw new CannotBookException("");
-				
-				pauseThreadAndRetry();
-			} finally {
-				bookingInFlightRedisService.release(user.getId());
-			}
-		}
+		return createBooking(request, user);
 	}
 	
 	public PrepareBookingResponse prepareBooking(String businessId, String serviceId,
@@ -248,7 +242,7 @@ public class BookingService {
 		);
 	}
 	
-	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, MyUserDetails user,
+	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, String userId, String fullName, String mobileNumber, String emailAddress,
 	                                                         BusinessAccount businessAccount, LocalDateTime requestedStartTime,
 	                                                         LocalDateTime requestedEndTime, Map<String, String> extraInfoAns) throws ResendException {
 		mongoTemplate.updateFirst(
@@ -261,55 +255,55 @@ public class BookingService {
 				new Criteria().andOperator(
 						Criteria.where("businessId").is(businessAccount.getId()),
 						Criteria.where("status").ne(BookingStatus.CANCELLED),
-						Criteria.where("appointmentEndTime").gt(toInstant(requestedStartTime, user.getZoneId())),
-						Criteria.where("appointmentStartTime").lt(toInstant(requestedEndTime, user.getZoneId()))
+						Criteria.where("appointmentEndTime").gt(toInstant(requestedStartTime, businessAccount.zone())),
+						Criteria.where("appointmentStartTime").lt(toInstant(requestedEndTime, businessAccount.zone()))
 				)
 		);
 		
 		if (mongoTemplate.exists(query, Booking.class))
 			throw new ScheduleConflict("Time slot not available, please select another time");
 		
-		Instant startInstant = requestedStartTime.atZone(user.getZoneId()).toInstant();
-		Instant endInstant = requestedEndTime.atZone(user.getZoneId()).toInstant();
+		Instant startInstant = requestedStartTime.atZone(businessAccount.zone()).toInstant();
+		Instant endInstant = requestedEndTime.atZone(businessAccount.zone()).toInstant();
 		
 		Booking.UserInfo bookingUserInfo = new Booking.UserInfo(
-				user.getUsername(),
-				user.getPhoneNumber(),
-				user.getEmail()
+				fullName,
+				mobileNumber,
+				emailAddress
 		);
 		
-		List<String> ids = service.getExtraInfo().stream().map(BusinessAccount.ExtraInfo::getId).toList();
 		Instant now = Instant.now();
-		
-		Booking booking = (new Booking(
-				user.getId(),
-				businessAccount.getId(),
-				businessAccount.getName(),
-				service.getName(),
-				service.getId(),
-				startInstant,
-				endInstant,
-				BookingStatus.CONFIRMED,
-				bookingUserInfo,
-				now,
-				now
-		));
+		Booking booking = new Booking();
+		booking.setUserId(userId);
+		booking.setBusinessId(businessAccount.getId());
+		booking.setBusinessName(businessAccount.getName());
+		booking.setServiceName(service.getName());
+		booking.setServiceId(service.getId());
+		booking.setAppointmentStartTime(startInstant);
+		booking.setAppointmentEndTime(endInstant);
+		booking.setStatus(BookingStatus.CONFIRMED);
+		booking.setUserInfo(bookingUserInfo);
+		booking.setCreatedAt(now);
+		booking.setUpdatedAt(now); // setting booking
 		
 		Map<String, Object> resolvedAns = new HashMap<>();
 		
-		for (BusinessAccount.ExtraInfo info : service.getExtraInfo()) {
-			Object resolved = resolveExtraInfo(info, extraInfoAns.get(info.getId()));
+		if (service.getExtraInfo() != null) {
+			for (BusinessAccount.ExtraInfo info : service.getExtraInfo()) {
+				Object resolved = resolveExtraInfo(info, extraInfoAns.get(info.getId()));
+				
+				if (resolved != null)
+					resolvedAns.put(
+							info.getId(),
+							resolved
+					);
+			}
 			
-			if (resolved != null)
-				resolvedAns.put(
-						info.getId(),
-						resolved
-				);
-		}
-		
-		for (String key : extraInfoAns.keySet()) {
-			if (!ids.contains(key))
-				throw new InvalidAnswerException("Unknown field: " + key);
+			List<String> ids = service.getExtraInfo().stream().map(BusinessAccount.ExtraInfo::getId).toList();
+			for (String key : extraInfoAns.keySet()) {
+				if (!ids.contains(key))
+					throw new InvalidAnswerException("Unknown field: " + key);
+			}
 		}
 		
 		booking.setExtraInfo(resolvedAns);
@@ -347,7 +341,7 @@ public class BookingService {
 	}
 	
 	public void checkWithinOpeningHours(BusinessAccount business, BusinessAccount.Service service,
-	                                    LocalDateTime start, LocalDateTime end, ZoneId userZoneId) {
+	                                    LocalDateTime start, LocalDateTime end) {
 		if (!start.isBefore(end))
 			throw new InvalidTimeRangeException("Invalid time range bruh!");
 		
@@ -355,11 +349,11 @@ public class BookingService {
 				? service.getWorkHours()
 				: business.getWorkHours();
 		
-		Instant startInstant = start.atZone(userZoneId).toInstant();
-		Instant endInstant = end.atZone(userZoneId).toInstant();
+		Instant startInstant = start.atZone(business.getLocation().getZoneId()).toInstant();
+		Instant endInstant = end.atZone(business.getLocation().getZoneId()).toInstant();
 		
 		if (startInstant.isBefore(Instant.now()))
-			throw new InvalidTimeRangeException("Are you dumb?");
+			throw new InvalidTimeRangeException("Appointments must be in the future");
 		
 		LocalDate bizDate = startInstant.atZone(business.zone()).toLocalDate();
 		BusinessAccount.DayHours dayHours = workHours.get(bizDate.getDayOfWeek());
@@ -371,7 +365,11 @@ public class BookingService {
 		Instant bizCloseInstant = bizDate.atTime(dayHours.closeTime()).atZone(business.zone()).toInstant();
 		
 		if (startInstant.isBefore(bizOpenInstant) || endInstant.isAfter(bizCloseInstant))
-			throw new BusinessClosedException(bizOpenInstant.atZone(userZoneId).toLocalTime(), bizCloseInstant.atZone(userZoneId).toLocalTime());
+			throw new BusinessClosedException(
+					bizOpenInstant.atZone(business.getLocation().getZoneId()).toLocalTime(),
+					bizCloseInstant.atZone(business.getLocation().getZoneId()).toLocalTime(),
+					business.getLocation().getZoneId()
+			);
 	}
 	
 	private void pauseThreadAndRetry() {

@@ -1,6 +1,5 @@
 package com.life_admin.backend.DTOs.request;
 
-import jakarta.validation.constraints.Positive;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -12,6 +11,9 @@ import java.util.Map;
 @NoArgsConstructor
 @RequiredArgsConstructor
 public class CreateBookingRequest {
+	private String fullName;
+	private String emailAddress;
+	private String mobileNumber;
 	@NonNull
 	private String businessId;
 	@NonNull

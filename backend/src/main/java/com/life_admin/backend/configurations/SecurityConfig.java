@@ -42,7 +42,7 @@ public class SecurityConfig {
 		return security.csrf(CsrfConfigurer::disable)
 				.authorizeHttpRequests(
 						a -> a
-								.requestMatchers("/api/v1/auth/**", "/token/**", "/api/v1/businesses/**").permitAll()
+								.requestMatchers("/api/v1/auth/**", "/token/**", "/api/v1/businesses/**", "/api/v1/public/**").permitAll()
 								.anyRequest().authenticated()
 				)
 				.sessionManagement(
@@ -70,7 +70,7 @@ public class SecurityConfig {
 	}
 	
 	@Bean
-	AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+	AuthenticationManager authenticationManager(AuthenticationConfiguration config) {
 		return config.getAuthenticationManager();
 	}
 }

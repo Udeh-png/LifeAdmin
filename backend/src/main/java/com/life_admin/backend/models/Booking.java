@@ -7,7 +7,6 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 
 @Data
@@ -19,7 +18,6 @@ public class Booking {
 	private String id;
 	
 	@Indexed
-	@NonNull
 	private String userId;
 	
 	@Indexed
