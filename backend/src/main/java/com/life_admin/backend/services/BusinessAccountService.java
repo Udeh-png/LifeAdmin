@@ -55,7 +55,7 @@ public class BusinessAccountService {
 		if (serviceReq.getServiceDuration() <= 0)
 			throw new InvalidServiceException("Duration must be a positive whole integer greater than zero");
 		
-		service.setSessionDuration(Duration.ofMinutes(serviceReq.getServiceDuration()));
+		service.setDurationMins(serviceReq.getServiceDuration());
 		
 		if (!serviceReq.getWorkHours().isEmpty())
 			service.setWorkHours(serviceReq.getWorkHours());

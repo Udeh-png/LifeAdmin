@@ -198,7 +198,7 @@ class DataSeeder {
 		Service s = new Service();
 		s.setId(id);
 		s.setName(name);
-		s.setSessionDuration(Duration.ofMinutes(minutes));
+		s.setDurationMins((long) minutes);
 		return s;
 	}
 	

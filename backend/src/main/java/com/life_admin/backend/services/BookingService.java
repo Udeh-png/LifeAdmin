@@ -74,7 +74,7 @@ public class BookingService {
 				).findFirst()
 				.orElseThrow(ServiceNotFoundException::new);
 		
-		Duration requestedDuration = Duration.ofMinutes(service.getSessionDuration().toMinutes());
+		Duration requestedDuration = Duration.ofMinutes(Duration.ofMinutes(service.getDurationMins()).toMinutes());
 		
 		LocalDateTime requestedEndTime = requestedStartTime
 				.plusSeconds(
@@ -186,7 +186,7 @@ public class BookingService {
 				.orElseThrow(ServiceNotFoundException::new);
 		
 		LocalDateTime startTime = request.getAppointmentStartTime();
-		LocalDateTime endTime = startTime.plus(service.getSessionDuration());
+		LocalDateTime endTime = startTime.plus(Duration.ofMinutes(service.getDurationMins()));
 		
 		checkWithinOpeningHours(business, service, startTime, endTime);
 		

@@ -4,7 +4,6 @@ import com.life_admin.backend.enums.ExtraInfoType;
 import com.life_admin.backend.exceptions.InvalidWorkHoursException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
@@ -60,7 +59,7 @@ public class BusinessAccount {
 		@NonNull
 		private String name;
 		@NonNull
-		private Duration sessionDuration;
+		private Long durationMins;
 		
 		private List<ExtraInfo> extraInfo;
 		

@@ -81,6 +81,8 @@ public class BusinessService {
 				.stream()
 				.filter(s -> s.getId().equals(serviceId)).findFirst().orElseThrow(ServiceNotFoundException::new);
 		
+		Duration serviceDuration = Duration.ofMinutes(service.getDurationMins());
+		
 		Map<DayOfWeek, BusinessAccount.DayHours> workhours = service.getWorkHours() != null ? service.getWorkHours() : business.getWorkHours();
 		
 		LocalTime openTime = workhours.get(date.getDayOfWeek()).openTime();
@@ -91,7 +93,7 @@ public class BusinessService {
 		LocalTime time = openTime;
 		while (!time.equals(closeTime)) {
 			Instant startTimeInst = time.atDate(date).atZone(business.zone()).toInstant();
-			Instant endTimeInst = time.atDate(date).atZone(business.zone()).toInstant().plus(service.getSessionDuration());
+			Instant endTimeInst = time.atDate(date).atZone(business.zone()).toInstant().plus(serviceDuration);
 			
 			Query query = Query.query(
 					new Criteria().andOperator(
@@ -102,14 +104,11 @@ public class BusinessService {
 			);
 			
 			if (!mongoTemplate.exists(query, Booking.class))
-				intervals.add(new Interval(time, time.plusMinutes(service.getSessionDuration().toMinutes())));
+				intervals.add(new Interval(time, time.plusMinutes(serviceDuration.toMinutes())));
 			
-			time = time.plusMinutes(service.getSessionDuration().toMinutes());
+			time = time.plusMinutes(serviceDuration.toMinutes());
 		}
 		
 		return intervals;
 	}
 }
-
-
-// service.getAvailableStartTimes("6b15ffff64e5dcaab17ebc2e", "svc-clinic1-consult", 2026-12-08);
