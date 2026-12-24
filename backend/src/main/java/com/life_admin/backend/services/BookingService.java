@@ -5,13 +5,17 @@ import com.life_admin.backend.DTOs.response.BookingResponse;
 import com.life_admin.backend.DTOs.response.CreateBookingResponse;
 import com.life_admin.backend.DTOs.response.PrepareBookingResponse;
 import com.life_admin.backend.enums.BookingStatus;
+import com.life_admin.backend.enums.ReminderStatus;
 import com.life_admin.backend.exceptions.*;
 import com.life_admin.backend.models.Booking;
 import com.life_admin.backend.models.BusinessAccount;
+import com.life_admin.backend.models.Reminder;
 import com.life_admin.backend.repositories.BookingRepo;
 import com.life_admin.backend.repositories.BusinessAccountRepo;
+import com.life_admin.backend.repositories.ReminderRepo;
 import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.redis_services.BookingInFlightRedisService;
+import com.life_admin.backend.services.redis_services.OtpRedisService;
 import com.life_admin.backend.services.redis_services.PendingBookingRedisService;
 import com.life_admin.backend.utils.BookingConfirmedEvent;
 import com.life_admin.backend.utils.ResolvedBookingRequest;
@@ -28,6 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.*;
+import java.time.chrono.ChronoLocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAccessor;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -40,15 +47,17 @@ public class BookingService {
 	private final TransactionTemplate template;
 	private final PendingBookingRedisService pendingBookingRedisService;
 	private final BookingInFlightRedisService bookingInFlightRedisService;
+	private final ReminderRepo reminderRepo;
 	private final ApplicationEventPublisher publisher;
 	
-	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, ApplicationEventPublisher publisher) {
+	public BookingService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, MongoTemplate mongoTemplate, TransactionTemplate template, PendingBookingRedisService pendingBookingRedisService, BookingInFlightRedisService bookingInFlightRedisService, ReminderRepo reminderRepo, ApplicationEventPublisher publisher) {
 		this.bookingRepo = bookingRepo;
 		this.businessRepo = businessRepo;
 		this.mongoTemplate = mongoTemplate;
 		this.template = template;
 		this.pendingBookingRedisService = pendingBookingRedisService;
 		this.bookingInFlightRedisService = bookingInFlightRedisService;
+		this.reminderRepo = reminderRepo;
 		this.publisher = publisher;
 	}
 	
@@ -90,8 +99,9 @@ public class BookingService {
 	}
 	
 	public CreateBookingResponse bookingRetryLoop(BusinessAccount.Service service, String userId, String fullName,
-	                                              String emailAddress, String mobileNumber, BusinessAccount business,
-	                                              Map<String, String> extraInfo, LocalDateTime startTime, LocalDateTime endTime) {
+	                                              String emailAddress, String mobileNumber, boolean reminderOptIn,
+	                                              BusinessAccount business, Map<String, String> extraInfo, LocalDateTime startTime,
+	                                              LocalDateTime endTime, ZoneId userZoneId) {
 		int attempts = 0;
 		for (; ; ) {
 			attempts++;
@@ -105,10 +115,12 @@ public class BookingService {
 										fullName,
 										mobileNumber,
 										emailAddress,
+										reminderOptIn,
 										business,
 										startTime,
 										endTime,
-										extraInfo
+										extraInfo,
+										userZoneId
 								);
 							} catch (ResendException e) {
 								throw new RuntimeException(e);
@@ -154,10 +166,12 @@ public class BookingService {
 				user.getUsername(),
 				user.getEmail(),
 				user.getPhoneNumber(),
+				request.getReminderOptIn(),
 				resolvedRequest.getBusiness(),
 				request.getExtraInfo(),
 				request.getAppointmentStartTime(),
-				resolvedRequest.getRequestedEndTime()
+				resolvedRequest.getRequestedEndTime(),
+				request.getUserZoneId()
 		);
 	}
 	
@@ -182,10 +196,12 @@ public class BookingService {
 				request.getFullName(),
 				request.getEmailAddress(),
 				request.getMobileNumber(),
+				request.getReminderOptIn(),
 				business,
 				request.getExtraInfo(),
 				startTime,
-				endTime
+				endTime,
+				request.getUserZoneId()
 		);
 	}
 	
@@ -223,10 +239,11 @@ public class BookingService {
 		LocalDateTime requestedEndTime = resolvedRequest.getRequestedEndTime();
 		
 		String pendingId = pendingBookingRedisService.save(new CreateBookingRequest(
+				
 				businessId,
 				serviceId,
 				requestedStartTime,
-				user.getZoneId()
+				true
 		), user.getId());
 		
 		return new PrepareBookingResponse(
@@ -242,9 +259,10 @@ public class BookingService {
 		);
 	}
 	
-	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, String userId, String fullName, String mobileNumber, String emailAddress,
-	                                                         BusinessAccount businessAccount, LocalDateTime requestedStartTime,
-	                                                         LocalDateTime requestedEndTime, Map<String, String> extraInfoAns) throws ResendException {
+	private CreateBookingResponse createBookingTransactional(BusinessAccount.Service service, String userId, String fullName,
+	                                                         String mobileNumber, String emailAddress, boolean reminderOptIn,
+	                                                         BusinessAccount businessAccount, LocalDateTime requestedStartTime, LocalDateTime requestedEndTime,
+	                                                         Map<String, String> extraInfoAns, ZoneId userzoneId) throws ResendException {
 		mongoTemplate.updateFirst(
 				Query.query(Criteria.where("_id").is(businessAccount.getId())),
 				new Update().inc("bookingSequence", 1),
@@ -311,6 +329,31 @@ public class BookingService {
 		bookingRepo.save(booking);
 		
 		publisher.publishEvent(new BookingConfirmedEvent(booking.getId()));
+		
+		if (reminderOptIn && userzoneId != null) {
+			Instant remindAtHourly = startInstant.minus(1, ChronoUnit.HOURS);
+			LocalTime userTimeHourly = remindAtHourly.atZone(userzoneId).toLocalTime();
+			boolean isEarly = userTimeHourly.isBefore(LocalTime.of(7, 0));
+			
+			if (!isEarly) {
+				reminderRepo.save(new Reminder(
+						booking.getId(),
+						remindAtHourly,
+						ReminderStatus.PENDING
+				));
+			}
+			
+			Instant dayBefore = startInstant.minus(24, ChronoUnit.HOURS);
+			LocalDateTime userTimeStartOfDay = dayBefore.atZone(userzoneId).toLocalDate().atStartOfDay();
+			Instant remindAtDayBefore = userTimeStartOfDay.plusHours(12).atZone(userzoneId).toInstant();
+			
+			if (remindAtDayBefore.isAfter(Instant.now().plus(2, ChronoUnit.HOURS)))
+				reminderRepo.save(new Reminder(
+						booking.getId(),
+						remindAtDayBefore,
+						ReminderStatus.PENDING
+				));
+		}
 		
 		return new CreateBookingResponse(booking, businessAccount.zone());
 	}
@@ -509,11 +552,3 @@ public class BookingService {
 		return dateTime.atZone(zoneId).toInstant();
 	}
 }
-/*
-{
-  "businessId": "6aeb6095550204a005855d02",
-  "serviceId": "svc-gym1-pt",
-  "startTime": "2026-11-26T09:00",
-  "minutes": 45
-}
-*/

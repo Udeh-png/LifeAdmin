@@ -30,13 +30,15 @@ import java.util.concurrent.TimeUnit;
 public class NotificationService {
 	private final BookingRepo bookingRepo;
 	private final BusinessAccountRepo businessRepo;
-	private final BookingConfirmedEmailService emailService;
+	private final BookingConfirmedEmailService confirmationEmailService;
+	private final AptReminderEmailService aptReminder;
 	private final MongoTemplate mongoTemplate;
 	
-	public NotificationService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, BookingConfirmedEmailService emailService, MongoTemplate mongoTemplate) {
+	public NotificationService(BookingRepo bookingRepo, BusinessAccountRepo businessRepo, BookingConfirmedEmailService confirmationEmailService, AptReminderEmailService aptReminder, MongoTemplate mongoTemplate) {
 		this.bookingRepo = bookingRepo;
 		this.businessRepo = businessRepo;
-		this.emailService = emailService;
+		this.confirmationEmailService = confirmationEmailService;
+		this.aptReminder = aptReminder;
 		this.mongoTemplate = mongoTemplate;
 	}
 	
@@ -49,10 +51,14 @@ public class NotificationService {
 				Criteria.where("status").is(ReminderStatus.PENDING),
 				Criteria.where("remindAt").lte(Instant.now())
 		));
-		Update famUpdate = new Update().set("status", ReminderStatus.PROCESSING).set("processedAt", Instant.now());
+		Update famUpdate = new Update().set("status", ReminderStatus.PROCESSING).set("processedAt", Instant.now()).set("runId", runId);
 		mongoTemplate.updateMulti(famQuery, famUpdate, Reminder.class);
 		
-		Query findQuery = Query.query(Criteria.where("status").is(ReminderStatus.PROCESSING).and("runId").is(runId));
+		Query findQuery = Query.query(
+				Criteria.where("status")
+						.is(ReminderStatus.PROCESSING)
+						.and("runId").is(runId)
+		);
 		
 		List<Reminder> reminders = mongoTemplate.find(findQuery, Reminder.class);
 		
@@ -90,8 +96,20 @@ public class NotificationService {
 		mongoTemplate.updateFirst(query, update, Reminder.class);
 	}
 	
-	public void sendBookingReminder (String bookingId) {
-		System.out.println(bookingId);
+	public void sendBookingReminder (String bookingId) throws ResendException {
+		Booking booking = bookingRepo.findById(bookingId).orElseThrow(BookingNotFoundException::new);
+		
+		BusinessAccount business = businessRepo.findById(booking.getBusinessId()).orElseThrow(BusinessNotFoundException::new);
+		
+		aptReminder.sendEmail(new BookingNotification(
+				booking.getUserInfo().getEmail(),
+				booking.getBusinessName(),
+				booking.getUserInfo().getUserName(),
+				booking.getServiceName(),
+				booking.getAppointmentStartTime(),
+				business.zone(),
+				business.getLocation()
+		));
 	}
 	
 	@Async
@@ -101,7 +119,7 @@ public class NotificationService {
 		
 		BusinessAccount business = businessRepo.findById(booking.getBusinessId()).orElseThrow(BusinessNotFoundException::new);
 		
-		emailService.sendEmail(
+		confirmationEmailService.sendEmail(
 				new BookingNotification(
 						booking.getUserInfo().getEmail(),
 						booking.getBusinessName(),

@@ -20,8 +20,10 @@ public class CreateBookingRequest {
 	private String serviceId;
 	@NonNull
 	private LocalDateTime appointmentStartTime;
-	@NonNull
+	
 	private ZoneId userZoneId;
+	@NonNull
+	private Boolean reminderOptIn;
 	
 	private Map<String, String> extraInfo;
 }
