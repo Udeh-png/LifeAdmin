@@ -15,27 +15,19 @@ import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.redis_services.OtpRedisService;
 import com.life_admin.backend.services.redis_services.RegistrationRedisService;
 import com.life_admin.backend.utils.CountryCodeResolver;
-import com.resend.Resend;
 import com.resend.core.exception.ResendException;
 import io.jsonwebtoken.Claims;
-import jakarta.annotation.PostConstruct;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.ZoneId;
-import java.util.Collections;
-import java.util.Map;
+import java.util.*;
 
-@Service()
+@Service
 public class AuthService {
 	
 	private final JwtService jwtService;
@@ -103,31 +95,55 @@ public class AuthService {
 		
 		otpService.verifyOtp(rawOtp, storedOtpHash, emailAddress);
 		
-		BusinessAccount businessAccount = new BusinessAccount(
-				businessInfo.getEmail(),
-				businessInfo.getPassword(),
-				businessInfo.getName(),
-				businessInfo.getCategory(),
-				businessInfo.getLocation(),
-				businessInfo.getServices(),
-				businessInfo.getWorkHours(),
-				businessInfo.getUrlSlug()
-		);
+		BusinessAccount business = getBusinessAccount(businessInfo);
 		
 		String countryCode = CountryCodeResolver.toIsoCode(businessInfo.getLocation().getCountry());
 		String[] ids = TimeZone.getAvailableIDs(countryCode);
 		
 		if (ids.length == 1)
-			businessAccount.getLocation().setZoneId(ZoneId.of(ids[0]));
+			business.getLocation().setZoneId(ZoneId.of(ids[0]));
 		else if (ids.length > 1) {
 			String key = businessInfo.getLocation().getCountry().toLowerCase() + ":" + businessInfo.getLocation().getState().toLowerCase();
-			businessAccount.getLocation().setZoneId(ZoneId.of(multizoneService.getTimezoneMap().get(key)));
+			business.getLocation().setZoneId(ZoneId.of(multizoneService.getTimezoneMap().get(key)));
 		}
-		businessRepo.insert(businessAccount);
+		businessRepo.insert(business);
 		
 		otpRedisService.deleteKey(emailAddress);
 		otpService.deleteKeys(emailAddress);
 		registrationRedisService.deleteKey(emailAddress);
+	}
+	
+	private static BusinessAccount getBusinessAccount(BusinessRegistrationRequest businessInfo) {
+		BusinessAccount business = new BusinessAccount();
+		business.setEmail(businessInfo.getEmail());
+		business.setPassword(businessInfo.getPassword());
+		business.setName(businessInfo.getName());
+		business.setCategory(businessInfo.getCategory());
+		business.setLocation(new BusinessAccount.Location(
+				businessInfo.getLocation().getCountry(),
+				businessInfo.getLocation().getState(),
+				businessInfo.getLocation().getCity(),
+				businessInfo.getLocation().getArea(),
+				businessInfo.getLocation().getAddress(),
+				businessInfo.getLocation().getPostalCode(),
+				null
+		));
+		business.setWorkHours(businessInfo.getWorkHours());
+		business.setUrlSlug(businessInfo.getUrlSlug().trim().toLowerCase());
+		
+		List<BusinessAccount.Service> services = new ArrayList<>();
+		
+		businessInfo.getServices().forEach(s -> services.add(new BusinessAccount.Service(
+				UUID.randomUUID().toString(),
+				s.getName(),
+				s.getDurationMins(),
+				s.getExtraInfo(),
+				s.getWorkHours()
+		)));
+		
+		business.setServices(services);
+		
+		return business;
 	}
 	
 	public String refreshAccessToken(String refreshToken) {

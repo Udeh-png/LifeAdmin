@@ -12,14 +12,20 @@ public class ProfileSettingRequest {
 	private String name;
 	@OptionalString
 	private String category;
+	@OptionalString
+	private String urlSlug;
+	@OptionalString
+	private String description;
+	@OptionalString
+	private String bookingWindowMins;
 	
 	private BusinessAccount.Location location;
 	
-	@Email()
+	@Email
 	private String email;
 	
 	@AssertTrue(message = "At least one field must be provided")
 	private boolean isAtLeastOneFieldPresent() {
-		return name != null || category != null || location != null || email != null;
+		return name != null || category != null || location != null || email != null || urlSlug != null || description != null|| bookingWindowMins != null;
 	}
 }

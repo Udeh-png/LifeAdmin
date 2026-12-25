@@ -4,6 +4,8 @@ import com.life_admin.backend.enums.ExtraInfoType;
 import com.life_admin.backend.exceptions.InvalidWorkHoursException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
@@ -56,23 +58,35 @@ public class BusinessAccount {
 	@AllArgsConstructor
 	@NoArgsConstructor
 	public static class Service {
+		@NonNull
 		private String id;
 		@NonNull
+		@NotEmpty
+		@NotBlank
 		private String name;
 		@NonNull
 		private Long durationMins;
 		
-		private List<ExtraInfo> extraInfo;
+		private List<@Valid ExtraInfo> extraInfo;
 		
-		private Map<DayOfWeek, DayHours> workHours;
+		private Map<DayOfWeek, @Valid DayHours> workHours;
 	}
 	
 	@Data
 	@NoArgsConstructor
 	@AllArgsConstructor
 	public static class ExtraInfo {
+		@NonNull
+		@NotEmpty
+		@NotBlank
 		private String id;
+		@NonNull
+		@NotEmpty
+		@NotBlank
 		private ExtraInfoType type;
+		@NonNull
+		@NotEmpty
+		@NotBlank
 		private String label;
 		private Boolean required;
 	}
@@ -80,7 +94,13 @@ public class BusinessAccount {
 	@Data
 	@AllArgsConstructor
 	public static class DayHours {
+		@NonNull
+		@NotEmpty
+		@NotBlank
 		private String open;
+		@NonNull
+		@NotEmpty
+		@NotBlank
 		private String close;
 		@Transient
 		private final DayOfWeek dayOfWeek;
@@ -107,10 +127,8 @@ public class BusinessAccount {
 	public static  class Location {
 		@NonNull
 		private String country;
-		
 		@NonNull
 		private String state;
-		
 		@NonNull
 		private String city;
 		private String area;

@@ -15,7 +15,6 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -82,6 +81,12 @@ public class BusinessAccountService {
 		
 		if (req.getLocation() != null)
 			update.set("location", req.getLocation());
+		
+		if (req.getUrlSlug() != null)
+			update.set("urlSlug", req.getUrlSlug().toLowerCase());
+		
+		if (req.getDescription() != null)
+			update.set("description", req.getDescription());
 		
 		if (req.getEmail() != null) {
 			update.set("email", req.getEmail().trim());
