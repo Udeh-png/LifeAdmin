@@ -50,6 +50,7 @@ public class BusinessAccount {
 	private boolean isPublished;
 	
 	private Long bookingSequence = 0L;
+	private Long bookingWindowMins = 120L;
 	
 	@Data
 	@AllArgsConstructor

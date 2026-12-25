@@ -15,7 +15,6 @@ import com.life_admin.backend.repositories.BusinessAccountRepo;
 import com.life_admin.backend.repositories.ReminderRepo;
 import com.life_admin.backend.security.MyUserDetails;
 import com.life_admin.backend.services.redis_services.BookingInFlightRedisService;
-import com.life_admin.backend.services.redis_services.OtpRedisService;
 import com.life_admin.backend.services.redis_services.PendingBookingRedisService;
 import com.life_admin.backend.utils.BookingConfirmedEvent;
 import com.life_admin.backend.utils.ResolvedBookingRequest;
@@ -32,9 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.*;
-import java.time.chrono.ChronoLocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAccessor;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -93,7 +90,7 @@ public class BookingService {
 		if (mongoTemplate.exists(query, Booking.class))
 			throw new ScheduleConflict("You already have an appointment scheduled during this time");
 		
-		checkWithinOpeningHours(businessAccount, service, requestedStartTime, requestedEndTime);
+		bookingTimeChecks(businessAccount, service, requestedStartTime, requestedEndTime);
 		
 		return new ResolvedBookingRequest(businessAccount, service, requestedEndTime);
 	}
@@ -188,7 +185,7 @@ public class BookingService {
 		LocalDateTime startTime = request.getAppointmentStartTime();
 		LocalDateTime endTime = startTime.plus(Duration.ofMinutes(service.getDurationMins()));
 		
-		checkWithinOpeningHours(business, service, startTime, endTime);
+		bookingTimeChecks(business, service, startTime, endTime);
 		
 		return bookingRetryLoop(
 				service,
@@ -344,8 +341,8 @@ public class BookingService {
 			}
 			
 			Instant dayBefore = startInstant.minus(24, ChronoUnit.HOURS);
-			LocalDateTime userTimeStartOfDay = dayBefore.atZone(userzoneId).toLocalDate().atStartOfDay();
-			Instant remindAtDayBefore = userTimeStartOfDay.plusHours(12).atZone(userzoneId).toInstant();
+			LocalDateTime userTimeDayBefore = dayBefore.atZone(userzoneId).toLocalDateTime();
+			Instant remindAtDayBefore = clampToNotificationWindow(userTimeDayBefore).atZone(userzoneId).toInstant();
 			
 			if (remindAtDayBefore.isAfter(Instant.now().plus(2, ChronoUnit.HOURS)))
 				reminderRepo.save(new Reminder(
@@ -383,7 +380,7 @@ public class BookingService {
 		};
 	}
 	
-	public void checkWithinOpeningHours(BusinessAccount business, BusinessAccount.Service service,
+	public void bookingTimeChecks(BusinessAccount business, BusinessAccount.Service service,
 	                                    LocalDateTime start, LocalDateTime end) {
 		if (!start.isBefore(end))
 			throw new InvalidTimeRangeException("Invalid time range bruh!");
@@ -397,6 +394,11 @@ public class BookingService {
 		
 		if (startInstant.isBefore(Instant.now()))
 			throw new InvalidTimeRangeException("Appointments must be in the future");
+		
+		if (Duration.between(startInstant, Instant.now()).compareTo(Duration.ofMinutes(business.getBookingWindowMins())) < 0) {
+			Map<String, Object> unitList = unit(business.getBookingWindowMins());
+			throw new InvalidTimeRangeException("Appointment must be booked at least " + unitList.get("value") + unitList.get("unit") + " in advance");
+		}
 		
 		LocalDate bizDate = startInstant.atZone(business.zone()).toLocalDate();
 		BusinessAccount.DayHours dayHours = workHours.get(bizDate.getDayOfWeek());
@@ -550,5 +552,40 @@ public class BookingService {
 		if (dateTime == null)
 			return null;
 		return dateTime.atZone(zoneId).toInstant();
+	}
+	
+	private Map<String, Object> unit (Long bookingWindowMins) {
+		Map<String, Object> map = new HashMap<>();
+		if (bookingWindowMins >= 60 * 24) {
+			long days = bookingWindowMins / (60 * 24);
+			map.put("value", days);
+			map.put("unit", "Days");
+			return map;
+			// days
+		}
+		
+		if (bookingWindowMins >= 60) {
+			long hrs = bookingWindowMins / 60;
+			map.put("value", hrs);
+			map.put("unit", "Hours");
+			return map;
+			// hrs
+		}
+		
+		map.put("value", bookingWindowMins);
+		map.put("unit", "Minutes");
+		return map;
+	}
+	
+	private LocalDateTime clampToNotificationWindow(LocalDateTime dateTime) {
+		LocalTime time = dateTime.toLocalTime();
+		
+		if (time.isAfter(LocalTime.of(19,0)))
+			return dateTime.toLocalDate().atTime(LocalTime.of(19, 0));
+		
+		if (time.isBefore(LocalTime.of(8,0)))
+			return dateTime.toLocalDate().atTime(LocalTime.of(8, 0));
+		
+		return dateTime;
 	}
 }
